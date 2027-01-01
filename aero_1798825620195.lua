@@ -5,9 +5,17 @@
 -- 4. Hand the Vanta wiring/core their host + boot nonce and run the wiring,
 --    which loads core_clean.lua and ui.luau (the Vanta UI shim for NightZ).
 
-local HOST = "https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/"
+local DEFAULT_HOST = "https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/"
 local VERSION = "v2.0.0"
 local genv = getgenv()
+
+-- loader.lua picks a fresh random-case owner/repo base each boot (Vanta caches
+-- HttpGet/request by exact URL string). Honor it so every module fetch misses
+-- the cache; fall back to the canonical host when aero is run directly.
+local HOST = DEFAULT_HOST
+if type(genv) == "table" and type(rawget(genv, "VANTA_HOST")) == "string" and rawget(genv, "VANTA_HOST") ~= "" then
+    HOST = rawget(genv, "VANTA_HOST")
+end
 
 -- Vanta caches game:HttpGet responses by URL string; executor request() returns
 -- fresh bytes, so prefer it and fall back to HttpGet when request is missing or
