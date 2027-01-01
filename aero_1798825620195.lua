@@ -13,8 +13,15 @@ local genv = getgenv()
 -- HttpGet/request by exact URL string). Honor it so every module fetch misses
 -- the cache; fall back to the canonical host when aero is run directly.
 local HOST = DEFAULT_HOST
-if type(genv) == "table" and type(rawget(genv, "VANTA_HOST")) == "string" and rawget(genv, "VANTA_HOST") ~= "" then
-    HOST = rawget(genv, "VANTA_HOST")
+if type(genv) == "table" then
+    -- Normal indexing on purpose: Vanta's getgenv() is a proxy where rawget
+    -- returns nil even for keys that were just assigned (loader.lua sets this).
+    local okPreset, preset = pcall(function()
+        return genv.VANTA_HOST
+    end)
+    if okPreset and type(preset) == "string" and preset ~= "" then
+        HOST = preset
+    end
 end
 
 -- Vanta caches game:HttpGet responses by URL string; executor request() returns
