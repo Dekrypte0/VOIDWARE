@@ -346,6 +346,24 @@ Attack.DistH = function(arg, arg2)
     return flag4
 end
 
+-- VOIDWARE: auto-farm hover height in studs above the target mob's root.
+-- The old hardcoded 5-30 stud offsets put the character nearly at NPC level;
+-- "Farm Height" (getgenv().FarmHeight) defaults to 50 and drives every farm
+-- teleport/attack offset below. Fast attack range scales with it too.
+VantaFarmHeight = function()
+    local ok, genv = pcall(getgenv)
+    local value = ok and type(genv) == "table" and tonumber(genv.FarmHeight) or nil
+    if not value or value ~= value then
+        value = 50
+    end
+    if value < 0 then
+        value = 0
+    elseif value > 500 then
+        value = 500
+    end
+    return value
+end
+
 Attack.Kill = function(arg, arg2)
     if not VantaCoreOwned() then
         return
@@ -371,22 +389,22 @@ Attack.Kill = function(arg, arg2)
         -- now come from the restored seed-token hit registration in
         -- tbl16.Execute, so no camera aim or hover driver is needed.
         if toolTip == "Blox Fruit" then
-            _tp(humanoidRootPart2.CFrame * CFrame.new(0, 30, 0) * CFrame.Angles(0, math.rad(90), 0))
+            _tp(humanoidRootPart2.CFrame * CFrame.new(0, VantaFarmHeight(), 0) * CFrame.Angles(0, math.rad(90), 0))
         else
-            _tp(humanoidRootPart2.CFrame * CFrame.new(0, 10, 0) * CFrame.Angles(0, math.rad(180), 0))
+            _tp(humanoidRootPart2.CFrame * CFrame.new(0, VantaFarmHeight(), 0) * CFrame.Angles(0, math.rad(180), 0))
         end
 
         if RandomCFrame then
             task.wait(0.5)
-            _tp(humanoidRootPart2.CFrame * CFrame.new(0, 30, 25))
+            _tp(humanoidRootPart2.CFrame * CFrame.new(0, VantaFarmHeight(), 25))
             task.wait(0.5)
-            _tp(humanoidRootPart2.CFrame * CFrame.new(25, 30, 0))
+            _tp(humanoidRootPart2.CFrame * CFrame.new(25, VantaFarmHeight(), 0))
             task.wait(0.5)
-            _tp(humanoidRootPart2.CFrame * CFrame.new(-25, 30, 0))
+            _tp(humanoidRootPart2.CFrame * CFrame.new(-25, VantaFarmHeight(), 0))
             task.wait(0.5)
-            _tp(humanoidRootPart2.CFrame * CFrame.new(0, 30, 25))
+            _tp(humanoidRootPart2.CFrame * CFrame.new(0, VantaFarmHeight(), 25))
             task.wait(0.5)
-            _tp(humanoidRootPart2.CFrame * CFrame.new(-25, 30, 0))
+            _tp(humanoidRootPart2.CFrame * CFrame.new(-25, VantaFarmHeight(), 0))
         end
     end
 end
@@ -405,22 +423,22 @@ Attack.Kill2 = function(arg, arg2)
         local toolTip = tool and tool:FindFirstChild("ToolTip") and tool.ToolTip or ""
 
         if toolTip == "Blox Fruit" then
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0) * CFrame.Angles(0, math.rad(90), 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0) * CFrame.Angles(0, math.rad(90), 0))
         else
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 10, 8) * CFrame.Angles(0, math.rad(180), 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 8) * CFrame.Angles(0, math.rad(180), 0))
         end
 
         if RandomCFrame then
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 25))
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(25, 30, 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(25, VantaFarmHeight(), 0))
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(-25, 30, 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(-25, VantaFarmHeight(), 0))
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 25))
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(-25, 30, 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(-25, VantaFarmHeight(), 0))
         end
     end
 end
@@ -439,9 +457,9 @@ Attack.KillSea = function(arg, arg2)
         local toolTip = tool and tool:FindFirstChild("ToolTip") and tool.ToolTip or ""
 
         if toolTip == "Blox Fruit" then
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0) * CFrame.Angles(0, math.rad(90), 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0) * CFrame.Angles(0, math.rad(90), 0))
         else
-            notween(arg.HumanoidRootPart.CFrame * CFrame.new(0, 50, 8))
+            notween(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 8))
             task.wait(0.85)
             notween(arg.HumanoidRootPart.CFrame * CFrame.new(0, 400, 0))
             task.wait(1)
@@ -459,19 +477,19 @@ Attack.Sword = function(arg, arg2)
         PosMon = position
         BringEnemy(arg)
         weaponSc("Sword")
-        _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
+        _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
 
         if RandomCFrame then
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 25))
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(25, 30, 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(25, VantaFarmHeight(), 0))
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(-25, 30, 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(-25, VantaFarmHeight(), 0))
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 25))
             task.wait(0.1)
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(-25, 30, 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(-25, VantaFarmHeight(), 0))
         end
     end
 end
@@ -488,7 +506,7 @@ Attack.Mas = function(arg, arg2)
 
         if arg.Humanoid.Health <= HealthM then
             weaponSc("Blox Fruit")
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 20, 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
             local selectedMasterySkills = _G.SelectedMasterySkills
             local tbl4 = selectedMasterySkills
 
@@ -507,7 +525,7 @@ Attack.Mas = function(arg, arg2)
             end
         else
             weaponSc("Melee")
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 10, 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
         end
     end
 end
@@ -524,7 +542,7 @@ Attack.Masgun = function(arg, arg2)
 
         if arg.Humanoid.Health <= HealthM then
             weaponSc("Gun")
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 35, 8))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 8))
             local selectedMasterySkills = _G.SelectedMasterySkills
             local tbl4 = selectedMasterySkills
 
@@ -543,7 +561,7 @@ Attack.Masgun = function(arg, arg2)
             end
         else
             weaponSc("Melee")
-            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, 10, 0))
+            _tp(arg.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
         end
     end
 end
@@ -4497,7 +4515,7 @@ task.spawn(function()
             n4 = 11
         elseif n4 == 11 then
             task.wait()
-            _tp(v22.HumanoidRootPart.CFrame * CFrame.new(0, 10, 0))
+            _tp(v22.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
             Attack.Kill(v22, true)
 
             if _G.AutoFarmIsland and v22.Parent and v22.Humanoid.Health > 0 then
@@ -4558,7 +4576,7 @@ task.spawn(function()
                         end
 
                         if v11 and v11:FindFirstChild("HumanoidRootPart") then
-                            _tp(v11.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
+                            _tp(v11.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
 
                             repeat
                                 task.wait()
@@ -4652,7 +4670,7 @@ task.spawn(function()
                         end
 
                         if v11 and v11:FindFirstChild("HumanoidRootPart") then
-                            _tp(v11.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
+                            _tp(v11.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
 
                             repeat
                                 task.wait()
@@ -5141,7 +5159,7 @@ task.spawn(function()
                         local v19 = v17(v18)
 
                         if v19 and v19:FindFirstChild("HumanoidRootPart") then
-                            _tp(v19.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
+                            _tp(v19.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                         end
                     else
                         local v17
@@ -5379,7 +5397,7 @@ task.spawn(function()
                             n4 = 19
                         end
                     elseif n4 == 15 then
-                        _tp(v26.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
+                        _tp(v26.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                         now = tick()
                         n4 = 16
                     elseif n4 == 16 then
@@ -5688,7 +5706,7 @@ task.spawn(function()
                             n4 = 31
                         end
                     elseif n4 == 15 then
-                        _tp(replicated:FindFirstChild(QuestBeta()[1]).HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
+                        _tp(replicated:FindFirstChild(QuestBeta()[1]).HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                         n4 = 31
                     elseif n4 == 16 then
                         if GuiShown("Quest") and not QuestHas(QuestBeta()[0]) then
@@ -5764,7 +5782,7 @@ task.spawn(function()
                             n4 = 31
                         end
                     elseif n4 == 28 then
-                        _tp(replicated:FindFirstChild(QuestBeta()[1]).HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
+                        _tp(replicated:FindFirstChild(QuestBeta()[1]).HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                         n4 = 31
                     elseif n4 == 29 then
                         _tp(QuestBeta()[5])
@@ -5819,7 +5837,7 @@ task.spawn(function()
                         if not _G.AutoFarmAllBoss then
                             break
                         end
-                        n4 = humanoidRootPart3.CFrame * CFrame.new(0, 5, 0)
+                        n4 = humanoidRootPart3.CFrame * CFrame.new(0, VantaFarmHeight(), 0)
 
                         if (humanoidRootPart2.Position - n4.Position).Magnitude > 100 then
                             localPlayer2.Character:PivotTo(n4)
@@ -6202,7 +6220,7 @@ MagnetBuildPoints = function()
                 tbl13[#tbl13 + 1] = {
                     Island = v18,
                     Name = v28,
-                    CFrame = CFrame.new(v29 + Vector3.new(0, 40, 0)),
+                    CFrame = CFrame.new(v29 + Vector3.new(0, VantaFarmHeight(), 0)),
                 }
             else
                 local vector = Vector3.new(1, 0, 0)
@@ -6218,13 +6236,13 @@ MagnetBuildPoints = function()
                 tbl13[#tbl13 + 1] = {
                     Island = v18,
                     Name = v28,
-                    CFrame = CFrame.new(v29 + vector * 60 + Vector3.new(0, 40, 0)),
+                    CFrame = CFrame.new(v29 + vector * 60 + Vector3.new(0, VantaFarmHeight(), 0)),
                 }
 
                 tbl13[#tbl13 + 1] = {
                     Island = v18,
                     Name = v28,
-                    CFrame = CFrame.new(v29 - vector * 60 + Vector3.new(0, 40, 0)),
+                    CFrame = CFrame.new(v29 - vector * 60 + Vector3.new(0, VantaFarmHeight(), 0)),
                 }
             end
         end
@@ -6422,7 +6440,7 @@ task.spawn(function()
                 n7 = 18
             end
         elseif n7 == 17 then
-            _tp(v14.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
+            _tp(v14.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
             Attack.Kill(v14, _G.AutoMagnetToken)
 
             if _G.AutoMagnetToken and v14 and v14.Humanoid.Health > 0 and v14.Parent then
@@ -7189,7 +7207,7 @@ spawn(function()
                             Attack.Kill(Longma, _G.Auto_Tushita)
                         until Longma.Humanoid.Health <= 0 or not _G.Auto_Tushita or not Longma.Parent
                     elseif replicated:FindFirstChild("Longma") then
-                        _tp(replicated:FindFirstChild("Longma").HumanoidRootPart.CFrame * CFrame.new(0, 40, 0))
+                        _tp(replicated:FindFirstChild("Longma").HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                     end
                 end
             end
@@ -7543,7 +7561,7 @@ spawn(function()
                             EquipWeapon("Yama")
                         end
 
-                        _tp(v11.HumanoidRootPart.CFrame * CFrame.new(0, 20, 0))
+                        _tp(v11.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                     until not _G.CDK or not v11.Parent or v11.Humanoid.Health <= 0
                 else
                     _tp(CFrame.new(-12318.193359375, 601.9518432617188, -6538.662109375))
@@ -8347,7 +8365,7 @@ spawn(function()
                         n4 = 41
                     end
                 elseif n4 == 44 then
-                    _tp(replicated:FindFirstChild("Cake Queen").HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
+                    _tp(replicated:FindFirstChild("Cake Queen").HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                     n4 = 62
                 elseif n4 == 45 then
                     QuestTushita_1 = false
@@ -8840,7 +8858,7 @@ spawn(function()
                 elseif n4 == 5 then
                     task.wait()
                     EquipWeapon(_G.SelectWeapon)
-                    _tp(v16.HumanoidRootPart.CFrame * CFrame.new(1, 1, 2))
+                    _tp(v16.HumanoidRootPart.CFrame * CFrame.new(1, VantaFarmHeight(), 2))
 
                     if _G.AutoGetUsoap ~= false and v16.Humanoid.Health > 0 and v16.Parent and v16:FindFirstChild("HumanoidRootPart") and v16:FindFirstChild("Humanoid") then
                         n4 = 5
@@ -9614,7 +9632,7 @@ spawn(function()
                         else
                             repeat
                                 wait()
-                                plr.Character.HumanoidRootPart.CFrame = workspace.Enemies:FindFirstChild("Galley Captain").HumanoidRootPart.CFrame * CFrame.new(0, 50, 0)
+                                plr.Character.HumanoidRootPart.CFrame = workspace.Enemies:FindFirstChild("Galley Captain").HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0)
                             until _G.obsFarm == false or KenTest
                         end
                     else
@@ -9630,7 +9648,7 @@ spawn(function()
                         else
                             repeat
                                 wait()
-                                plr.Character.HumanoidRootPart.CFrame = workspace.Enemies:FindFirstChild("Lava Pirate").HumanoidRootPart.CFrame * CFrame.new(0, 50, 0)
+                                plr.Character.HumanoidRootPart.CFrame = workspace.Enemies:FindFirstChild("Lava Pirate").HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0)
                             until _G.obsFarm == false or KenTest
                         end
                     else
@@ -9646,7 +9664,7 @@ spawn(function()
                         else
                             repeat
                                 wait()
-                                _tp(workspace.Enemies:FindFirstChild("Venomous Assailant").HumanoidRootPart.CFrame * CFrame.new(0, 50, 0))
+                                _tp(workspace.Enemies:FindFirstChild("Venomous Assailant").HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                             until _G.obsFarm == false or KenTest
                         end
                     else
@@ -10726,7 +10744,7 @@ spawn(function()
                     end
                 elseif n4 == 21 then
                     task.wait()
-                    _tp(v17.HumanoidRootPart.CFrame * CFrame.new(0, 8, 0) * CFrame.Angles(math.rad(-45), 0, 0))
+                    _tp(v17.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0) * CFrame.Angles(math.rad(-45), 0, 0))
 
                     if v17.Humanoid.Health > 0 and _G.Auto_Skypiea ~= false then
                         n4 = 21
@@ -13832,6 +13850,17 @@ end
 
 fastResolveRemotes()
 
+-- Reach must cover the configured farm hover height (player hovers above the
+-- target root while fast attack collects mobs below) plus the horizontal ring.
+local function fastHitRange(hitStats)
+    local range = FAST_BASE_RANGE + VantaFarmHeight()
+    local moveSpeed = hitStats and hitStats.moveSpeed or 0
+    if moveSpeed > 150 then
+        range = range - math.min(20, (moveSpeed - 150) * 0.05)
+    end
+    return range
+end
+
 local function fastRefreshToken()
     local state = fastAttack
     local attr = attribute
@@ -13907,11 +13936,7 @@ tbl16.Execute = function()
         return
     end
     local hitStats = getgenv().VantaHitStats
-    local range = FAST_BASE_RANGE
-    local moveSpeed = hitStats and hitStats.moveSpeed or 0
-    if moveSpeed > 150 then
-        range = FAST_BASE_RANGE - math.min(20, (moveSpeed - 150) * 0.05)
-    end
+    local range = fastHitRange(hitStats)
     local origin = humanoidRootPart2.Position
     local hitList = {}
     fastCollectHits(v12, origin, range, character3, hitList)
@@ -14088,10 +14113,7 @@ StartMainLoops = function()
                     local token = state.token
                     local sealed = state.sealed
                     if pending >= 1 and token ~= nil and sealed ~= nil and hrp then
-                        local range = FAST_BASE_RANGE
-                        if hitStats.moveSpeed > 150 then
-                            range = FAST_BASE_RANGE - math.min(20, (hitStats.moveSpeed - 150) * 0.05)
-                        end
+                        local range = fastHitRange(hitStats)
                         local hitList = {}
                         local origin = hrp.Position
                         fastCollectHits(v12, origin, range, char, hitList)
@@ -14395,7 +14417,7 @@ task.spawn(function()
                                     if not Attack.Alive(child) or not humanoidRootPart3.Parent then
                                         break
                                     end
-                                    _tp(humanoidRootPart3.CFrame * CFrame.new(0, 20, 0))
+                                    _tp(humanoidRootPart3.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                                     Attack.Kill(child, _G.Level)
                                 until not GuiShown("Quest") or not _G.Level or not child.Parent or not Attack.Alive(child)
 
@@ -14413,7 +14435,7 @@ task.spawn(function()
 
                                 if humanoidRootPart3 then
                                     flag7 = true
-                                    _tp(humanoidRootPart3.CFrame * CFrame.new(0, 20, 0))
+                                    _tp(humanoidRootPart3.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                                     break
                                 end
 
@@ -14429,7 +14451,7 @@ task.spawn(function()
                         if enemySpawns then
                             for k, child in pairs(enemySpawns:GetChildren()) do
                                 if MatchesMobName(child.Name, v20) then
-                                    _tp(child.CFrame * CFrame.new(0, 20, 0))
+                                    _tp(child.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                                     flag7 = true
                                     break
                                 end
@@ -14448,15 +14470,15 @@ task.spawn(function()
                         local v24 = enemySpawns and enemySpawns:FindFirstChild(v23)
 
                         if v24 and v24:IsA("BasePart") then
-                            _tp(v24.CFrame * CFrame.new(0, 20, 0))
+                            _tp(v24.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                             flag7 = true
                         end
                     end
 
                     if not flag7 and v18[6] then
-                        _tp(v18[6] * CFrame.new(0, 20, 0))
+                        _tp(v18[6] * CFrame.new(0, VantaFarmHeight(), 0))
                     elseif not flag7 and PosMon then
-                        _tp(CFrame.new(PosMon) * CFrame.new(0, 20, 0))
+                        _tp(CFrame.new(PosMon) * CFrame.new(0, VantaFarmHeight(), 0))
                     end
 
                     return
@@ -14966,7 +14988,7 @@ spawn(function()
                         n5 = 14
                     elseif n5 == 14 then
                         Useskill = true
-                        _tp(humanoidRootPart2.CFrame * CFrame.new(1, 7, 3))
+                        _tp(humanoidRootPart2.CFrame * CFrame.new(1, VantaFarmHeight(), 3))
                         humanoidRootPart2.Size = Vector3.new(60, 60, 60)
                         game:GetService("VirtualUser"):CaptureController()
                         game:GetService("VirtualUser"):Button1Down(Vector2.new(1280, 672))

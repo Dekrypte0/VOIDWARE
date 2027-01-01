@@ -318,6 +318,18 @@ do
         end,
     })
 
+    tbl.Main:AddSlider({
+        Name = "Farm Height",
+        Description = "Studs above the target mob auto farm hovers (higher keeps mobs clearly below you)",
+        Min = 10,
+        Max = 200,
+        Default = 50,
+        Increment = 5,
+        Callback = function(farmHeight)
+            getgenv().FarmHeight = farmHeight
+        end,
+    })
+
     local v15 = tbl.Main:AddToggle({
         Name = "Auto Factory Raid",
         Description = "",

@@ -59,12 +59,13 @@ tagline, ghost text, notify defaults); NightZ's device/settings folder is `VOIDW
 | Toggles | 244 | |
 | Buttons | 100 | |
 | Dropdowns | 24 | 26 call sites; `Select Mob` exists in World1/2/3 branches and only the active world's one instantiates |
-| Sliders | 13 | includes `Fast Attack Speed` |
+| Sliders | 14 | includes `Fast Attack Speed` and `Farm Height` |
 | Textboxes | 3 | `Input Job Id`, `Webhook URL`, `Fruit Stock Filter` |
 | Paragraphs | 30 | |
 
 The harness also exercised the "Strong" device dialog, the intro (6.5 s) and a
-`Game Time` paragraph render, plus toggle/slider handles for fast attack.
+`Game Time` paragraph render, plus toggle/slider handles for fast attack and
+`Farm Height` (default 50, raised to 120, clamped to 200).
 
 ## Fast attack
 
@@ -94,8 +95,9 @@ Implementation: `core_clean.lua` lines ~13730–14135 (reference copy:
   (`floor(GetServerTimeNow() / 10 % 10) + 1`, buckets 1–10), precomputed at load.
 - **Teleport hold** — a position jump over 60 studs suppresses firing for `0.35 s`
   and increments `teleportHolds`; the accumulator is reset while held.
-- **Range tightening** — base range 60 studs, reduced by
-  `min(20, (moveSpeed - 150) * 0.05)` when move speed exceeds 150.
+- **Range tightening** — base range 60 studs plus `Farm Height`, reduced by
+  `min(20, (moveSpeed - 150) * 0.05)` when move speed exceeds 150, so mobs stay
+  reachable while hovering at the configured farm height.
 - **Remote caching** — remotes resolve once through `ReplicatedStorage.Modules.Net`
   (fallback `v15`), and the sealed remote is `cloneref`'d only when it changes.
 - **Gating** — runs only while `_G.Seriality` ("Fast Attack" toggle) is on and the
@@ -109,6 +111,30 @@ Implementation: `core_clean.lua` lines ~13730–14135 (reference copy:
   one sealed `RegisterHit`). The loop clamps `getgenv().FastAttackRate` to `1..5000`
   so a script can push beyond the slider if desired.
 - Gun fast attack tick tightened from `0.18 s` to `0.06 s` (`FastAttackGun`).
+
+## Auto farm hover height
+
+The old auto-farm hover offsets sat only 5–30 studs above the target NPC's root
+(and as low as 1–8 studs on some paths), so the vertical gap between player and
+NPC was small. Those offsets are now driven by a single helper, `VantaFarmHeight()`
+in `core_clean.lua`, which reads `getgenv().FarmHeight` (default `50`, clamped
+`0–500` — `nan` falls back to `50`).
+
+- **Slider:** `Farm Height` in the Farming tab, right after `Farm Distance`:
+  Min `10`, Max `200`, Default `50`, Increment `5`. Its callback sets
+  `getgenv().FarmHeight`.
+- **53 hover call sites** updated across `Attack.Kill`, `Attack.Kill2`,
+  `Attack.KillSea`, `Attack.Sword`, `Attack.Mas`, `Attack.Masgun`, the
+  `RandomCFrame` orbit offsets, Auto Farm Island, Elite Hunter, HytHallow, Tyrant
+  of the Skies, boss quests, Auto Farm All Boss, Auto Magnet Token, Longma,
+  Cake Queen, Auto Observation, Auto Farm Level, Auto Skypiea, Auto Get Usoap and
+  Auto Player Hunter. Large intentional escape/teleport heights (400–1000 studs)
+  and island-level teleports were left alone.
+- **Fast attack reach** adds `VantaFarmHeight()` on top of its 60-stud base range,
+  so raising Farm Height does not drop targets out of the fast-attack hit list.
+- **Harness check:** init `FarmHeight=50`, helper returns `50`; slider set to `120`
+  → `getgenv().FarmHeight=120`, helper returns `120`; slider set to `500` clamps to
+  `200`; restored to `50`.
 
 **Diagnostics:** `getgenv().VantaHitStats`
 
@@ -218,8 +244,8 @@ served from their VOIDWARE URLs.
   | `loader.lua` | 184 | 212 | `bd065fea110106c967e59b499b6b7a1789ed67dac61b3b618f3fb640bc13b9d2` |
   | `aero_1798825620195.lua` | 1,164 | 1,033 | `ee7882f51d59b005097a18eee5ef8ff41d674391b7f32de44c45ac81855b8902` |
   | `nightz_uilibrary.lua` | 98,091 | 88,521 | `1828d26dd32554e2275f19e202dc439a7d0e6555036e0ad527d15767c92618ab` |
-  | `vanta_wiring.lua` | 170,339 | 129,157 | `cf96ff257aba6696911b9d1d24aaf3ee4dd7c03bda9d09278eae9b46c67809fc` |
-  | `core_clean.lua` | 703,801 | 491,516 | `392df0b63981d934c21bddc51e42ede41aed50c4a02e9e1e644e4c0abb6ebf5d` |
+  | `vanta_wiring.lua` | 170,690 | 129,418 | `ce296d2edded2a1cdfcbf6411593eaf7c29367fb6afef1698cadc7dac66fd089` |
+  | `core_clean.lua` | 705,323 | 492,383 | `03ee9354070684beb675644215fef2aaf0e1142f947c6bb9ce0bac1a167f04e4` |
   | `ui.luau` | 24,689 | 17,133 | `6efcff0ffebce4ab89eecfcf0f61f59a2783b70e62e14ac486dfbff73a38c4f9` |
 
 - Harness run: `BOOT_DONE=true`, `UI_PRESENT=true`, `NIGHTZ_WINDOW=true`,
@@ -228,7 +254,8 @@ served from their VOIDWARE URLs.
   (`HTTP_BAD_HOSTS=0`); `OUTBOUND_REQUEST_COUNT=0`; `FILES_WRITTEN=VOIDWARE/Device.json`.
 - Init callbacks: `Seriality=true`, `FastAttackRate=400`, `ChooseWP=Melee`,
   `BringMobs=false`, `BringMobsRadius=3000`, `TweenSpeedNear=180`,
-  `SelectMob=Pirate Millionaire`, `SelectedMasterySkills=Z,X,C,V,F`, `UIScale=1`.
+  `SelectMob=Pirate Millionaire`, `SelectedMasterySkills=Z,X,C,V,F`, `UIScale=1`,
+  `FarmHeight=50`.
 - Fast-attack checks all passed (see measurements above); `VantaHitStats` has all 17
   expected fields; token/bucket-name/head/hit-list validation reported 0 bad across
   every measured window.
@@ -254,6 +281,6 @@ served from their VOIDWARE URLs.
 | `aero_1798825620195.lua` | Boot orchestrator: nonce, NightZ load, `__VOIDWARE`, wiring load |
 | `nightz_uilibrary.lua` | NightZ UI library (VOIDWARE branding, folder `VOIDWARE`) |
 | `ui.luau` | Vanta → NightZ UI shim (returns library table with `MakeWindow`) |
-| `vanta_wiring.lua` | Vanta wiring / control tree (5,945 lines) |
-| `core_clean.lua` | Vanta backend + VOIDWARE fast attack and safety patches |
+| `vanta_wiring.lua` | Vanta wiring / control tree (5,957 lines) |
+| `core_clean.lua` | Vanta backend + VOIDWARE fast attack, farm-height and safety patches |
 | `README.md` | This file |
