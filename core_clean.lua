@@ -6,6 +6,26 @@ getgenv().VantaCoreToken = VantaCoreToken
 local function VantaCoreOwned()
     return getgenv().VantaCoreToken == VantaCoreToken
 end
+
+-- VOIDWARE: unload support. __vantaAlive() is checked by every long-lived
+-- loop and signal callback; Unload flips VantaUnloaded and rotates the core
+-- token so this core (and every thread it started) winds down.
+local __voidwareBoot = (type(getgenv) == "function" and getgenv().__VOIDWARE) or nil
+local __vantaGenv = (type(getgenv) == "function" and getgenv()) or nil
+local function __vantaAlive()
+    if not VantaCoreOwned() then
+        return false
+    end
+    if __vantaGenv then
+        if __vantaGenv.VantaUnloaded == true then
+            return false
+        end
+        if __voidwareBoot ~= nil and __vantaGenv.__VOIDWARE ~= __voidwareBoot then
+            return false
+        end
+    end
+    return true
+end
 local function __store_list(t, start, ...)
     for i = 1, select("#", ...) do
         t[start + i - 1] = (select(i, ...))
@@ -79,10 +99,12 @@ for k, player in pairs(game:GetService("Players"):GetPlayers()) do
 end
 
 game:GetService("Players").PlayerAdded:Connect(function(player)
+    if not __vantaAlive() then return end
     table.insert(PlrList, player.Name)
 end)
 
 game:GetService("Players").PlayerRemoving:Connect(function(player)
+    if not __vantaAlive() then return end
     local v5 = table.find(PlrList, player.Name)
 
     if v5 then
@@ -93,6 +115,7 @@ end)
 PrehisUser = {Find = false, Skills = false, DE = false}
 
 plr.CharacterAdded:Connect(function(character3)
+    if not __vantaAlive() then return end
     local humanoidRootPart2 = character3:WaitForChild("HumanoidRootPart", 15)
 
     if humanoidRootPart2 then
@@ -106,7 +129,8 @@ repeat
     loading = plr.PlayerGui:WaitForChild("Main"):WaitForChild("Loading")
     v5 = loading and game:IsLoaded()
     task.wait()
-until v5
+until (v5) or not __vantaAlive()
+if not __vantaAlive() then return end
 
 local flag = game.PlaceId == 2753915549 or game.PlaceId == 85211729168715
 World1 = flag
@@ -758,7 +782,7 @@ VantaBringLoop = function()
     state.running = true
     task.spawn(function()
         local rs = game:GetService("RunService")
-        while VantaCoreOwned() do
+        while __vantaAlive() and (VantaCoreOwned()) do
             state.running = true
             if not VantaBringEnabled() then
                 state.anchor = nil
@@ -839,6 +863,7 @@ VantaBringLoop = function()
                 end)
             end
         end
+        if not __vantaAlive() then return end
         state.running = false
     end)
 end
@@ -970,9 +995,13 @@ end
 
 local v6 = getrawmetatable(game)
 local namecall = v6.__namecall
+local __namecallInstalled = true
 setreadonly(v6, false)
 
 v6.__namecall = newcclosure(function(...)
+    if not __vantaAlive() then
+        return namecall(...)
+    end
     local tbl4 = {...}
     local v7 = getnamecallmethod()
     if tostring(v7) ~= "FireServer" or tostring(tbl4[1]) ~= "RemoteEvent" or tostring(tbl4[2]) == "true" or tostring(tbl4[2]) == "false" or (not _G.FarmMastery_G or SoulGuitar) and not _G.FarmMastery_Dev and not _G.FarmBlazeEM and not _G.Prehis_Skills and not _G.SeaBeast1 and not _G.FishBoat and not _G.PGB and not _G.Leviathan1 and not _G.Complete_Trials and (not _G.AimMethod or ABmethod ~= "Aim Player") and (not _G.AimMethod or ABmethod ~= "Nearest Aim") then
@@ -981,6 +1010,22 @@ v6.__namecall = newcclosure(function(...)
     tbl4[2] = MousePos
     return namecall(unpack(tbl4))
 end)
+
+-- Unload restores the original __namecall so no hook is left behind.
+if type(__voidwareBoot) == "table" then
+    __voidwareBoot.Cleanups = type(__voidwareBoot.Cleanups) == "table" and __voidwareBoot.Cleanups or {}
+    table.insert(__voidwareBoot.Cleanups, function()
+        if not __namecallInstalled then
+            return
+        end
+        __namecallInstalled = false
+        pcall(function()
+            setreadonly(v6, false)
+            v6.__namecall = namecall
+            setreadonly(v6, true)
+        end)
+    end)
+end
 
 GetNearestEnemy = function(arg)
     local character3 = plr.Character
@@ -1046,7 +1091,7 @@ LowCpu = function()
     local v7, lighting, terrain, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, n4
     n4 = 1
 
-    while true do
+    while __vantaAlive() do
         if n4 == 1 then
             v7 = game
             lighting = v7.Lighting
@@ -1163,6 +1208,7 @@ LowCpu = function()
             return
         end
     end
+    if not __vantaAlive() then return end
 end
 
 CheckF = function()
@@ -1533,7 +1579,7 @@ getInfinity_Ability = function(arg, arg2)
     task.spawn(function()
         local savedVision = nil
 
-        while VantaCoreOwned() do
+        while __vantaAlive() and (VantaCoreOwned()) do
             local active
             if arg == "Energy" then
                 active = infEnergy and true or false
@@ -1609,6 +1655,7 @@ getInfinity_Ability = function(arg, arg2)
 
             task.wait(arg == "Observation" and 0.5 or 0.15)
         end
+        if not __vantaAlive() then return end
 
         VantaInfinityLoops[arg] = nil
     end)
@@ -1622,7 +1669,7 @@ Hop = function()
             local response = replicated.__ServerBrowser:InvokeServer(i)
             local v8 = next
 
-            while true do
+            while __vantaAlive() do
                 local v9, v10 = v8(response, v7)
                 if v9 == nil then
                     break
@@ -1633,6 +1680,7 @@ Hop = function()
                     TeleportService:TeleportToPlaceInstance(game.PlaceId, v9)
                 end
             end
+            if not __vantaAlive() then return end
 
             v7 = nil
         end
@@ -1664,7 +1712,7 @@ end
 getgenv().LastTPCall = 0
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if part and part.Parent == workspace then
             if shouldTween then
                 getgenv().OnFarm = true
@@ -1675,6 +1723,7 @@ task.spawn(function()
             getgenv().OnFarm = false
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
@@ -1682,11 +1731,12 @@ task.spawn(function()
 
     repeat
         task.wait()
-    until localPlayer.Character and localPlayer.Character.PrimaryPart
+    until (localPlayer.Character and localPlayer.Character.PrimaryPart) or not __vantaAlive()
+    if not __vantaAlive() then return end
 
     part.CFrame = localPlayer.Character.PrimaryPart.CFrame
 
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         pcall(function()
             if not part or part.Parent ~= workspace then
                 return
@@ -1747,6 +1797,7 @@ task.spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 local ReplicatedStorage2 = game:GetService("ReplicatedStorage")
@@ -1896,13 +1947,14 @@ WaitForHumanoid = function()
     end
     local n4 = tick() + 5
 
-    while tick() < n4 do
+    while __vantaAlive() and (tick() < n4) do
         local humanoid2 = character3:FindFirstChild("Humanoid")
         if humanoid2 then
             return humanoid2
         end
         task.wait(0.1)
     end
+    if not __vantaAlive() then return end
 
     return nil
 end
@@ -1959,7 +2011,7 @@ GetBypassCFrame = function(arg)
     end
     local v9 = next
 
-    while true do
+    while __vantaAlive() do
         local v10, v11 = v9(children, v7)
         if v10 == nil then
             break
@@ -1971,6 +2023,7 @@ GetBypassCFrame = function(arg)
             v8 = v11
         end
     end
+    if not __vantaAlive() then return end
 
     return v8
 end
@@ -1997,7 +2050,8 @@ BypassTP = function(arg)
 
             repeat
                 task.wait()
-            until localPlayer.Character and WaitForHumanoid() and WaitForHumanoid().Health > 0
+            until (localPlayer.Character and WaitForHumanoid() and WaitForHumanoid().Health > 0) or not __vantaAlive()
+            if not __vantaAlive() then return end
         end
     end
 end
@@ -2013,7 +2067,8 @@ totopofgreattree = function()
 
     repeat
         task.wait()
-    until getdis(cframe3) <= 5
+    until (getdis(cframe3) <= 5) or not __vantaAlive()
+    if not __vantaAlive() then return end
 
     task.wait(0.5)
 
@@ -2118,6 +2173,7 @@ VantaFarmFlyTo = function(cframe3)
 end
 
 RunService.Heartbeat:Connect(function(dt)
+    if not __vantaAlive() then return end
     pcall(function()
         if not VantaCoreOwned() then
             VantaFlyActive = false
@@ -2322,11 +2378,12 @@ BTP = function(cFrame)
         end
 
         task.wait(0.5)
-    until (cFrame.Position - humanoidRootPart2.Position).Magnitude <= 2000
+    until ((cFrame.Position - humanoidRootPart2.Position).Magnitude <= 2000) or not __vantaAlive()
+    if not __vantaAlive() then return end
 end
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if not VantaCoreOwned() then
             break
         end
@@ -2334,7 +2391,7 @@ task.spawn(function()
             local now, lastTPCall, n4, bodyVelocity, highlight, v7, v8, v9, v10, v11, v12, n5
             n5 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n5 == 1 then
                     if ((not Core.Halloween or not Core.Halloween.Moving) and not _G.Auto_StartRaid and not _G.SailBoat_Hydra and not _G.WardenBoss and not _G.AutoFactory and not _G.HighestMirage and not _G.HCM and not _G.PGB and not _G.Leviathan1 and not _G.UPGDrago and not _G.Complete_Trials and not _G.TpDrago_Prehis and not _G.BuyDrago and not _G.AutoFireFlowers and not _G.DT_Uzoth and not _G.AutoBerry and not _G.Prefully and not _G.Prehis_Find and not _G.Prehis_Skills and not _G.Prehis_DB and not _G.Prehis_DE and not _G.FarmBlazeEM and not _G.Dojoo and not _G.CollectPresent and not _G.AutoLawKak and not _G.TpLab and not _G.AutoPhoenixF and not _G.AutoFarmChest and not _G.AutoHytHallow and not _G.LongsWord and not _G.BlackSpikey and not _G.AutoHolyTorch and not _G.TrainDrago and not _G.AutoSaber and not _G.FarmMastery_Dev and not _G.Auto_Fruit_Mastery and not _G.CitizenQuest and not _G.AutoEctoplasm and not _G.KeysRen and not _G.Auto_Rainbow_Haki and not _G.obsFarm and not _G.AutoBigmom and not _G.Doughv2 and not _G.AuraBoss and not _G.Raiding and not _G.Auto_Cavender and not _G.TpPly and not _G.Bartilo_Quest and not _G.Level and not _G.FarmEliteHunt and not _G.AutoZou and not _G.AutoFarm_Bone and not getgenv().AutoMaterial and not _G.CraftVM and not _G.FrozenTP and not _G.TPDoor and not _G.AcientOne and not _G.AutoFarmNear and not _G.AutoRaidCastle and not _G.DarkBladev3 and not _G.AutoFarmRaid and not _G.Auto_Cake_Prince and not _G.Addealer and _G.TPNpc ~= true and not _G.TwinHook and not _G.FindMirage and not _G.FarmChestM and not _G.Shark and not _G.TerrorShark and not _G.Piranha and not _G.MobCrew and not _G.SeaBeast1 and not _G.FishBoat and not _G.AutoPole and not _G.AutoPoleV2 and not _G.Auto_SuperHuman and not _G.AutoDeathStep and not _G.Auto_SharkMan_Karate and not _G.Auto_Electric_Claw and not _G.AutoDragonTalon and not _G.Auto_Def_DarkCoat and not _G.Auto_God_Human and not _G.Auto_Tushita and not _G.AutoMatSoul and not _G.AutoKenVTWO and not _G.AutoSerpentBow and not _G.AutoFMon and not _G.Auto_Soul_Guitar and not _G.TPGEAR and not _G.AutoSaw and not _G.AutoTridentW2 and not _G.AutoEvoRace and not _G.AutoGetQuestBounty and not _G.MarinesCoat and not _G.TravelDres and not _G.Defeating and not _G.DummyMan and not _G.Auto_Yama and not _G.Auto_SwanGG and not _G.SwanCoat and not _G.AutoEcBoss and not _G.Auto_Mink and not _G.Auto_Human and not _G.Auto_Skypiea and not _G.Auto_Fish and not _G.CDK_TS and not _G.CDK_YM and not _G.CDK and not _G.AutoFarmGodChalice and not _G.AutoFistDarkness and not _G.AutoMiror and not _G.Teleport and not _G.AutoKilo and not _G.AutoGetUsoap and not _G.Praying and not _G.TryLucky and not _G.AutoColShad and not _G.AutoUnHaki and not _G.Auto_DonAcces and not _G.AutoRipIngay and not _G.DragoV3 and not _G.DragoV1 and not _G.SailBoats and not NextIs and not _G.FarmGodChalice and not _G.IceBossRen and not senth and not senth2 and not _G.Lvthan and not _G.beasthunter and not _G.DangerLV and not _G.Relic123 and not _G.tweenKitsune and not _G.Collect_Ember and not _G.AutofindKitIs and not _G.snaguine and not _G.TwFruits and not _G.tweenKitShrine and not _G.Tp_LgS and not _G.Tp_MasterA and not _G.tweenShrine and not _G.FarmMastery_G and not _G.Auto_Gun_Mastery and not _G.FarmMastery_S and not _G.Auto_Mastery_All_Sword and not _G.FarmBoss and not _G.AutoFarmAllBoss and not _G.AutoFishSlap and not _G.FarmTyrant and not _G.FarmPhaBinh and not _G.AutoSpawnCP and not _G.AutoBerryH and not _G.AutoChestBP and not _G.FarmEliteHop and not _G.AutoHop_Dough and not _G.AutoDoughKing and not _G.AutoAttackDoughKing and not _G.StartEvent and not _G.AutoMysticIsland and not _G.AutoPlayerHunter and not _G.SafeMode and not _G.AutoKillMob and not _G.AutoStartPrehistoric and not _G.AutoUnHaki and not _G.AutoAttackRipIndra and not _G.AutoFarmIsland and not _G.AutoFarmDungeon and not _G.AutoFarmCandy and not _G.AutoTP_Gift and not _G.AutoTPGift and not _G.AutoTPAndCollect and not _G.MasterAutoLevel and not _G.MasterAutoCandy and not _G.TPFloor1 and not _G.TPFloor2 and not _G.TPFloor3 and not _G.TPFloor4 and not _G.AutoMagnetToken) then
                         n5 = 2
@@ -2438,8 +2495,10 @@ task.spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 QuestB = function()
@@ -2770,7 +2829,7 @@ GetQuests = function()
     local n7
     n7 = 1
 
-    while true do
+    while __vantaAlive() do
         if n7 <= 23 then
             if n7 == 1 then
                 value = plr.Data.Level.Value
@@ -3111,6 +3170,7 @@ GetQuests = function()
             return v7
         end
     end
+    if not __vantaAlive() then return end
 end
 
 GetQuestPoint = function(arg)
@@ -3522,7 +3582,7 @@ CheckHasQuest = function(arg)
         local v10 = string.lower(arg)
         local n4 = 1
 
-        while true do
+        while __vantaAlive() do
             local v11, v12 = string.find(v9, v10, n4, true)
             if not v11 then
                 break
@@ -3533,6 +3593,7 @@ CheckHasQuest = function(arg)
             end
             n4 = v12 + 1
         end
+        if not __vantaAlive() then return end
 
         return false
     end
@@ -3582,18 +3643,19 @@ BFAcceptQuest = function(arg, arg2, arg3)
     end
     local n4 = os.clock() + 3
 
-    while not CheckHasQuest(arg3) do
+    while __vantaAlive() and (not CheckHasQuest(arg3)) do
         task.wait(0.25)
         if n4 <= os.clock() then
             return CheckHasQuest(arg3)
         end
     end
+    if not __vantaAlive() then return end
 
     return true
 end
 
 task.spawn(function()
-    while task.wait(0.5) do
+    while __vantaAlive() and (task.wait(0.5)) do
         pcall(function()
             local chooseWP = _G.ChooseWP
             local str = chooseWP or "Melee"
@@ -3624,10 +3686,11 @@ task.spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if not VantaCoreOwned() then
             break
         end
@@ -3635,7 +3698,7 @@ task.spawn(function()
             local v8, v9, v10, v11, v12, v13, n4
             n4 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n4 == 1 then
                     if _G.AutoFarmNear then
                         n4 = 2
@@ -3680,12 +3743,14 @@ task.spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         pcall(function()
             if _G.AutoFactory then
                 local Core_ = GetConnectionEnemies("Core")
@@ -3695,20 +3760,22 @@ task.spawn(function()
                         task.wait()
                         EquipWeapon(_G.SelectWeapon)
                         _tp(CFrame.new(448.46756, 199.356781, -441.389252))
-                    until Core_.Humanoid.Health <= 0 or _G.AutoFactory == false
+                    until (Core_.Humanoid.Health <= 0 or _G.AutoFactory == false) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(448.46756, 199.356781, -441.389252))
                 end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
     local cframe3 = CFrame.new(-5496.17432, 313.768921, -2841.53027, 0.924894512, 7.37058015e-09, 0.380223751, 3.5881019e-08, 1, -1.06665446e-07, -0.380223751, 1.12297109e-07, 0.924894512)
     local vector = Vector3.new(-5539.3115234375, 313.800537109375, -2972.372314453125)
 
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.AutoRaidCastle then
             pcall(function()
                 local character3 = plr.Character
@@ -3741,7 +3808,8 @@ task.spawn(function()
                         repeat
                             task.wait()
                             Attack.Kill(v8, _G.AutoRaidCastle)
-                        until not _G.AutoRaidCastle or not v8.Parent or v8.Humanoid.Health <= 0 or n4 < tick()
+                        until (not _G.AutoRaidCastle or not v8.Parent or v8.Humanoid.Health <= 0 or n4 < tick()) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(cframe3)
                     end
@@ -3751,10 +3819,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         pcall(function()
             if _G.AutoEctoplasm then
                 local v8 = GetConnectionEnemies({
@@ -3769,17 +3838,19 @@ task.spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v8, _G.AutoEctoplasm)
-                    until not _G.AutoEctoplasm or not v8.Parent or v8.Humanoid.Health <= 0
+                    until (not _G.AutoEctoplasm or not v8.Parent or v8.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(923.21252441406, 126.9760055542, 32852.83203125))
                 end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.AutoFarmChest then
             pcall(function()
                 local CollectionService = game:GetService("CollectionService")
@@ -3810,10 +3881,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(0.2) do
+    while __vantaAlive() and (task.wait(0.2)) do
         if _G.StopWhenChalice and (_G.AutoFarmChest or _G.AutoChestBP) then
             pcall(function()
                 if GetBP("God's Chalice") or GetBP("Sweet Chalice") or GetBP("Fist of Darkness") then
@@ -3823,6 +3895,7 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
@@ -3830,7 +3903,7 @@ task.spawn(function()
     local v20, v21, v22, v23, v24, n9, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, n10
     n10 = 1
 
-    while true do
+    while __vantaAlive() do
         if n10 == 1 then
             n10 = 2
         elseif n10 == 2 then
@@ -3957,6 +4030,7 @@ task.spawn(function()
             return
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
@@ -3965,7 +4039,7 @@ task.spawn(function()
     local TeleportService_2, tbl9, v36, v37, v38, v39, v40, v41, n13
     n13 = 1
 
-    while true do
+    while __vantaAlive() do
         if n13 == 1 then
             n4 = 555422906
             n5 = 998201955
@@ -4137,16 +4211,17 @@ task.spawn(function()
             return
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if _G.AutoKillMob then
             pcall(function()
                 local v8, v9, v10, v11, v12, v13, n4
                 n4 = 1
 
-                while true do
+                while __vantaAlive() do
                     if n4 == 1 then
                         if game:GetService("Workspace").Enemies:FindFirstChild(getgenv().SelectMob) then
                             n4 = 2
@@ -4186,9 +4261,11 @@ task.spawn(function()
                         return
                     end
                 end
+                if not __vantaAlive() then return end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 local tbl9 = {
@@ -4450,7 +4527,7 @@ task.spawn(function()
     local v10, cFrame, tbl12, v11, v12, v13, v14, v15, v16, flag7, v17, v18, v19, v20, v21, v22, n4
     n4 = 1
 
-    while true do
+    while __vantaAlive() do
         if n4 == 1 then
             if task.wait(0.2) then
                 n4 = 2
@@ -4536,10 +4613,11 @@ task.spawn(function()
             return
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(1) do
+    while __vantaAlive() and (task.wait(1)) do
         pcall(function()
             if _G.FarmEliteHunt then
                 local Quest = GuiShown("Quest")
@@ -4581,7 +4659,8 @@ task.spawn(function()
                             repeat
                                 task.wait()
                                 Attack.Kill(v11, _G.FarmEliteHunt)
-                            until not _G.FarmEliteHunt or not v11.Parent or v11.Humanoid.Health <= 0 or not GuiShown("Quest")
+                            until (not _G.FarmEliteHunt or not v11.Parent or v11.Humanoid.Health <= 0 or not GuiShown("Quest")) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             task.wait(5)
                         end
@@ -4599,6 +4678,7 @@ task.spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 HopServer = function()
@@ -4631,11 +4711,12 @@ HopServer = function()
                 str = str2
             end
         end
-    until not str or flag7
+    until (not str or flag7) or not __vantaAlive()
+    if not __vantaAlive() then return end
 end
 
 task.spawn(function()
-    while task.wait(1) do
+    while __vantaAlive() and (task.wait(1)) do
         pcall(function()
             if _G.FarmEliteH then
                 local Quest = GuiShown("Quest")
@@ -4675,7 +4756,8 @@ task.spawn(function()
                             repeat
                                 task.wait()
                                 Attack.Kill(v11, _G.FarmEliteH)
-                            until not _G.FarmEliteH or not v11.Parent or v11.Humanoid.Health <= 0 or not GuiShown("Quest")
+                            until (not _G.FarmEliteH or not v11.Parent or v11.Humanoid.Health <= 0 or not GuiShown("Quest")) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             task.wait(5)
                             HopServer()
@@ -4694,6 +4776,7 @@ task.spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
@@ -4701,7 +4784,7 @@ task.spawn(function()
     local cframe3 = CFrame.new(-5344.822265625, 423.98541259766, -2725.0930175781)
     local n4 = 0
 
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         pcall(function()
             if _G.AutoRipIngay then
                 local v10 = GetConnectionEnemies({"rip_indra", "rip_indra True Form"})
@@ -4712,7 +4795,8 @@ task.spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v10, _G.AutoRipIngay)
-                    until not _G.AutoRipIngay or not v10.Parent or v10.Humanoid.Health <= 0 or n5 < tick()
+                    until (not _G.AutoRipIngay or not v10.Parent or v10.Humanoid.Health <= 0 or n5 < tick()) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     local character3 = plr.Character
                     local humanoidRootPart2 = character3 and plr.Character:FindFirstChild("HumanoidRootPart")
@@ -4728,6 +4812,7 @@ task.spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 AuraSkin = function(arg)
@@ -4755,13 +4840,13 @@ HakiCalculate = function(arg)
 end
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.AutoUnHaki then
             pcall(function()
                 local summoner, v10, v11, v12, v13, v14, v15, part2, n4
                 n4 = 1
 
-                while true do
+                while __vantaAlive() do
                     if n4 == 1 then
                         summoner = workspace.Map["Boat Castle"]:FindFirstChild("Summoner")
 
@@ -4814,13 +4899,15 @@ task.spawn(function()
                         return
                     end
                 end
+                if not __vantaAlive() then return end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if _G.Auto_Cake_Prince and not _G.AutoRaidCastle then
             pcall(function()
                 local localPlayer2 = game.Players.LocalPlayer
@@ -4837,9 +4924,10 @@ task.spawn(function()
                     local cframe3 = CFrame.new(-1927.92, 37.8, -12842.54)
                     _tp(cframe3)
 
-                    while (cframe3.Position - humanoidRootPart2.Position).Magnitude > 50 do
+                    while __vantaAlive() and ((cframe3.Position - humanoidRootPart2.Position).Magnitude > 50) do
                         task.wait(0.2)
                     end
+                    if not __vantaAlive() then return end
 
                     local n4 = math.random(1, 4)
 
@@ -4868,7 +4956,8 @@ task.spawn(function()
                         repeat
                             task.wait()
                             Attack.Kill2(v10, _G.Auto_Cake_Prince)
-                        until not _G.Auto_Cake_Prince or not v10.Parent or v10.Humanoid.Health <= 0
+                        until (not _G.Auto_Cake_Prince or not v10.Parent or v10.Humanoid.Health <= 0) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(CFrame.new(-2151.82, 149.32, -12404.91))
                     end
@@ -4884,7 +4973,8 @@ task.spawn(function()
                         repeat
                             task.wait()
                             Attack.Kill(v10, _G.Auto_Cake_Prince)
-                        until not _G.Auto_Cake_Prince or not v10.Parent or v10.Humanoid.Health <= 0 or bigMirror and bigMirror.Other.Transparency == 0
+                        until (not _G.Auto_Cake_Prince or not v10.Parent or v10.Humanoid.Health <= 0 or bigMirror and bigMirror.Other.Transparency == 0) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(CFrame.new(-2077, 252, -12373))
                     end
@@ -4892,10 +4982,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(2) do
+    while __vantaAlive() and (task.wait(2)) do
         if _G.AutoSpawnCP then
             pcall(function()
                 local commF = game.ReplicatedStorage.Remotes.CommF_
@@ -4916,10 +5007,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if _G.AutoDoughKing then
             pcall(function()
                 if workspace.Map.CakeLoaf:FindFirstChild("RedDoor") then
@@ -4928,7 +5020,8 @@ task.spawn(function()
                             repeat
                                 task.wait()
                                 _tp(CFrame.new(-2681.97998, 64.3921585, -12853.7363, 0.149007782, -1.87902192e-08, 0.98883605, 3.60619588e-08, 1, 1.35681812e-08, -0.98883605, 3.36376011e-08, 0.149007782))
-                            until not getgenv().AutoDoughKing or (plr.Character.HumanoidRootPart.CFrame - CFrame.new(-2681.97998, 64.3921585, -12853.7363, 0.149007782, -1.87902192e-08, 0.98883605, 3.60619588e-08, 1, 1.35681812e-08, -0.98883605, 3.36376011e-08, 0.149007782)).Magnitude <= 5
+                            until (not getgenv().AutoDoughKing or (plr.Character.HumanoidRootPart.CFrame - CFrame.new(-2681.97998, 64.3921585, -12853.7363, 0.149007782, -1.87902192e-08, 0.98883605, 3.60619588e-08, 1, 1.35681812e-08, -0.98883605, 3.36376011e-08, 0.149007782)).Magnitude <= 5) or not __vantaAlive()
+                            if not __vantaAlive() then return end
 
                             EquipWeapon("Red Key")
                         end
@@ -4939,7 +5032,8 @@ task.spawn(function()
                             repeat
                                 task.wait()
                                 Attack.Kill(v10, _G.AutoDoughKing)
-                            until not _G.AutoDoughKing or not v10.Parent or v10.Humanoid.Health <= 0
+                            until (not _G.AutoDoughKing or not v10.Parent or v10.Humanoid.Health <= 0) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(-1943.676513671875, 251.5095672607422, -12337.880859375))
                         end
@@ -4973,7 +5067,8 @@ task.spawn(function()
                         repeat
                             task.wait()
                             Attack.Kill(v10, _G.AutoDoughKing)
-                        until _G.AutoDoughKing == false or not v10.Parent or v10.Humanoid.Health <= 0
+                        until (_G.AutoDoughKing == false or not v10.Parent or v10.Humanoid.Health <= 0) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(CFrame.new(402.7189025878906, 81.06050109863281, -12259.54296875))
                     end
@@ -4981,10 +5076,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if _G.AutoAttackDoughKing then
             pcall(function()
                 local v10 = GetConnectionEnemies("Dough King")
@@ -4993,17 +5089,19 @@ task.spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v10, _G.AutoAttackDoughKing)
-                    until not _G.AutoAttackDoughKing or not v10.Parent or v10.Humanoid.Health <= 0
+                    until (not _G.AutoAttackDoughKing or not v10.Parent or v10.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-1943.6765, 251.5095, -12337.8809))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if _G.AutoHop_Dough then
             pcall(function()
                 local v10 = GetConnectionEnemies("Dough King")
@@ -5012,7 +5110,8 @@ task.spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v10, _G.AutoHop_Dough)
-                    until not _G.AutoHop_Dough or not v10.Parent or v10.Humanoid.Health <= 0
+                    until (not _G.AutoHop_Dough or not v10.Parent or v10.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-1943.6765, 251.5095, -12337.8809))
                     task.wait(2)
@@ -5021,6 +5120,7 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
@@ -5064,7 +5164,7 @@ task.spawn(function()
         return nil
     end
 
-    while task.wait(0.5) do
+    while __vantaAlive() and (task.wait(0.5)) do
         if _G.AutoFarm_Bone then
             pcall(function()
                 local character3 = localPlayer2.Character
@@ -5084,7 +5184,8 @@ task.spawn(function()
                         character4 = localPlayer2.Character
                         humanoidRootPart3 = character4 and localPlayer2.Character:FindFirstChild("HumanoidRootPart")
                         humanoidRootPart2 = humanoidRootPart3
-                    until not _G.AutoFarm_Bone or not humanoidRootPart2 or (cframe3.Position - humanoidRootPart2.Position).Magnitude <= 50 or n5 < tick()
+                    until (not _G.AutoFarm_Bone or not humanoidRootPart2 or (cframe3.Position - humanoidRootPart2.Position).Magnitude <= 50 or n5 < tick()) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     if not _G.AutoFarm_Bone or not humanoidRootPart2 or (cframe3.Position - humanoidRootPart2.Position).Magnitude > 50 then
                         return
@@ -5127,7 +5228,8 @@ task.spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v14, true)
-                    until not _G.AutoFarm_Bone or not v14.Parent or v14.Humanoid.Health <= 0 or n5 < tick()
+                    until (not _G.AutoFarm_Bone or not v14.Parent or v14.Humanoid.Health <= 0 or n5 < tick()) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     local v15 = GetConnectionEnemies
                     local v16 = v11
@@ -5190,10 +5292,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.AutoHytHallow then
             pcall(function()
                 local v10 = GetConnectionEnemies("Soul Reaper")
@@ -5202,40 +5305,46 @@ task.spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v10, _G.AutoHytHallow)
-                    until v10.Humanoid.Health <= 0 or _G.AutoHytHallow == false
+                    until (v10.Humanoid.Health <= 0 or _G.AutoHytHallow == false) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 elseif GetBP("Hallow Essence") then
                     repeat
                         task.wait(0.1)
                         _tp(CFrame.new(-8932.322265625, 146.83154296875, 6062.55078125))
-                    until _G.AutoHytHallow == false or plr.Character.HumanoidRootPart.CFrame == CFrame.new(-8932.322265625, 146.83154296875, 6062.55078125)
+                    until (_G.AutoHytHallow == false or plr.Character.HumanoidRootPart.CFrame == CFrame.new(-8932.322265625, 146.83154296875, 6062.55078125)) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     EquipWeapon("Hallow Essence")
                 else
                     repeat
                         task.wait(0.1)
                         replicated.Remotes.CommF_:InvokeServer("Bones", "Buy", 1, 1)
-                    until _G.AutoHytHallow == false or GetBP("Hallow Essence")
+                    until (_G.AutoHytHallow == false or GetBP("Hallow Essence")) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         pcall(function()
             if _G.Auto_Random_Bone then
                 repeat
                     task.wait()
                     replicated.Remotes.CommF_:InvokeServer("Bones", "Buy", 1, 1)
-                until not _G.Auto_Random_Bone
+                until (not _G.Auto_Random_Bone) or not __vantaAlive()
+                if not __vantaAlive() then return end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.TryLucky then
             local cframe3 = CFrame.new(-8761.3154296875, 164.85829162598, 6161.1567382813)
 
@@ -5248,10 +5357,11 @@ task.spawn(function()
             end
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.Praying then
             local cframe3 = CFrame.new(-8761.3154296875, 164.85829162598, 6161.1567382813)
 
@@ -5264,6 +5374,7 @@ task.spawn(function()
             end
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 Check_Eye = function()
@@ -5286,14 +5397,14 @@ Check_Eye = function()
 end
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.FarmTyrant then
             pcall(function()
                 local humanoidRootPart2, v10, vector, tyrantOfTheSkies, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26
                 local now, character3, humanoidRootPart3, n4
                 n4 = 1
 
-                while true do
+                while __vantaAlive() do
                     if n4 == 1 then
                         if plr.Character then
                             n4 = 2
@@ -5482,9 +5593,11 @@ task.spawn(function()
                         return
                     end
                 end
+                if not __vantaAlive() then return end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 sendSkillKey = function(arg)
@@ -5538,7 +5651,7 @@ local phaBinhPoints = {
 Core.PhaBinhPoints = phaBinhPoints
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.FarmPhaBinh then
             pcall(function()
                 if not plr or not plr.Character or not plr.Character:FindFirstChild("HumanoidRootPart") or not plr.Character:FindFirstChild("Humanoid") or plr.Character.Humanoid.Health <= 0 then
@@ -5553,7 +5666,7 @@ task.spawn(function()
                     local flag7 = false
                     local now = tick()
 
-                    while tick() - now < 12 and _G.FarmPhaBinh do
+                    while __vantaAlive() and (tick() - now < 12 and _G.FarmPhaBinh) do
                         local character3 = plr.Character
                         local humanoidRootPart2 = character3 and plr.Character:FindFirstChild("HumanoidRootPart")
                         if not humanoidRootPart2 then
@@ -5566,6 +5679,7 @@ task.spawn(function()
                         end
                         task.wait(0.1)
                     end
+                    if not __vantaAlive() then return end
 
                     if _G.FarmPhaBinh and flag7 then
                         equipAndUseSkill("Melee")
@@ -5576,6 +5690,7 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
@@ -5584,7 +5699,8 @@ task.spawn(function()
             repeat
                 task.wait()
                 Attack.Kill(arg, getgenv().AutoMaterial)
-            until not getgenv().AutoMaterial or not arg.Parent or arg.Humanoid.Health <= 0
+            until (not getgenv().AutoMaterial or not arg.Parent or arg.Humanoid.Health <= 0) or not __vantaAlive()
+            if not __vantaAlive() then return end
         end
     end
 
@@ -5598,7 +5714,7 @@ task.spawn(function()
         end
     end
 
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if getgenv().AutoMaterial then
             pcall(function()
                 if getgenv().SelectMaterial then
@@ -5616,16 +5732,17 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.FarmBoss then
             pcall(function()
                 local flag7, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, n4
                 n4 = 1
 
-                while true do
+                while __vantaAlive() do
                     if n4 == 1 then
                         if QuestBeta()[2] == nil then
                             n4 = 3
@@ -5799,13 +5916,15 @@ task.spawn(function()
                         return
                     end
                 end
+                if not __vantaAlive() then return end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(0.3) do
+    while __vantaAlive() and (task.wait(0.3)) do
         if _G.AutoFarmAllBoss then
             pcall(function()
                 local localPlayer2 = game.Players.LocalPlayer
@@ -5848,14 +5967,17 @@ task.spawn(function()
                         if Attack and typeof(Attack.Kill) == "function" then
                             Attack.Kill(v10, true)
                         end
-                    until not v10.Parent or humanoid.Health <= 0 or not _G.AutoFarmAllBoss
+                    until (not v10.Parent or humanoid.Health <= 0 or not _G.AutoFarmAllBoss) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 RunSer.RenderStepped:Connect(function()
+    if not __vantaAlive() then return end
     pcall(function()
         if _G.FarmMastery_Dev or _G.FarmMastery_G or _G.FarmMastery_S then
             for k, child in pairs(plr.PlayerGui.Notifications:GetChildren()) do
@@ -5904,7 +6026,7 @@ local function fn(arg)
 end
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.FarmMastery_Dev or _G.Auto_Fruit_Mastery then
             pcall(function()
                 local selectIslandMastery = getgenv().SelectIslandMastery
@@ -5925,17 +6047,19 @@ task.spawn(function()
                         farmMasteryDev = _G.FarmMastery_Dev
                         autoFruitMastery = farmMasteryDev or _G.Auto_Fruit_Mastery
                         mas(v10, autoFruitMastery)
-                    until not _G.FarmMastery_Dev and not _G.Auto_Fruit_Mastery or v10.Humanoid.Health <= 0 or not v10.Parent
+                    until (not _G.FarmMastery_Dev and not _G.Auto_Fruit_Mastery or v10.Humanoid.Health <= 0 or not v10.Parent) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 elseif v11 then
                     _tp(v11)
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.FarmMastery_G or _G.Auto_Gun_Mastery then
             pcall(function()
                 local selectIslandMastery = getgenv().SelectIslandMastery
@@ -5982,7 +6106,8 @@ task.spawn(function()
                                 task.wait(0.05)
                             end
                         end
-                    until not _G.FarmMastery_G and not _G.Auto_Gun_Mastery or v10.Humanoid.Health <= 0 or not v10.Parent
+                    until (not _G.FarmMastery_G and not _G.Auto_Gun_Mastery or v10.Humanoid.Health <= 0 or not v10.Parent) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     SoulGuitar = false
                 elseif v11 then
@@ -5991,10 +6116,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         pcall(function()
             if _G.FarmMastery_S or _G.Auto_Mastery_All_Sword then
                 local selectIslandMastery = getgenv().SelectIslandMastery
@@ -6018,7 +6144,8 @@ task.spawn(function()
                                         farmMasteryS = _G.FarmMastery_S
                                         autoMasteryAllSword = farmMasteryS or _G.Auto_Mastery_All_Sword
                                         sword(v10, autoMasteryAllSword)
-                                    until not _G.FarmMastery_S and not _G.Auto_Mastery_All_Sword or not v10.Parent or v10.Humanoid.Health <= 0
+                                    until (not _G.FarmMastery_S and not _G.Auto_Mastery_All_Sword or not v10.Parent or v10.Humanoid.Health <= 0) or not __vantaAlive()
+                                    if not __vantaAlive() then return end
                                 elseif v11 then
                                     _tp(v11)
                                 end
@@ -6037,6 +6164,7 @@ task.spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 local MagnetEvent26 = require(game.ReplicatedStorage.EventConfig.MagnetEvent26)
@@ -6178,7 +6306,7 @@ MagnetBuildPoints = function()
     local v15 = v11
     local v16 = v12
 
-    while true do
+    while __vantaAlive() do
         local v17, v18 = v15(v16, v14)
         if v17 == nil then
             break
@@ -6251,6 +6379,7 @@ MagnetBuildPoints = function()
         v15 = v26
         v16 = v27
     end
+    if not __vantaAlive() then return end
 
     return tbl13
 end
@@ -6303,7 +6432,7 @@ MagnetTravel = function(arg)
 
     local now = tick()
 
-    while _G.AutoMagnetToken do
+    while __vantaAlive() and (_G.AutoMagnetToken) do
         local v11 = MagnetFindTarget()
         if v11 then
             return v11
@@ -6320,6 +6449,7 @@ MagnetTravel = function(arg)
         end
         task.wait(0.1)
     end
+    if not __vantaAlive() then return end
 
     if not _G.AutoMagnetToken then
         return false
@@ -6327,13 +6457,14 @@ MagnetTravel = function(arg)
     SetMagnetStatus("Searching - " .. tostring(arg.Island))
     local now2 = tick()
 
-    while _G.AutoMagnetToken and tick() - now2 < 1 do
+    while __vantaAlive() and (_G.AutoMagnetToken and tick() - now2 < 1) do
         local v11 = MagnetFindTarget()
         if v11 then
             return v11
         end
         task.wait(0.05)
     end
+    if not __vantaAlive() then return end
 
     local v11 = MagnetFindTarget()
     local flag7 = v11 or false
@@ -6344,7 +6475,7 @@ task.spawn(function()
     local tbl13, magnetEventSpawnIndex3, flag7, v11, magnetEventSpawnIndex4, n4, v12, v13, v14, n5, n6, n7
     n7 = 1
 
-    while true do
+    while __vantaAlive() do
         if n7 == 1 then
             tbl13 = {}
             magnetEventSpawnIndex3 = 1
@@ -6488,10 +6619,11 @@ task.spawn(function()
             return
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(1) do
+    while __vantaAlive() and (task.wait(1)) do
         if _G.AutoHopServer then
             pcall(function()
                 if not _G.HopTimer then
@@ -6514,10 +6646,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if Boud then
                 local tbl13 = {"HasBuso", "Buso"}
@@ -6528,43 +6661,48 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if getgenv().Observation then
             pcall(function()
                 game:GetService("ReplicatedStorage").Remotes.CommE:FireServer("Ken", true)
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         pcall(function()
             if _G.RaceClickAutov3 then
                 repeat
                     replicated.Remotes.CommE:FireServer("ActivateAbility")
                     wait(30)
-                until not _G.RaceClickAutov3
+                until (not _G.RaceClickAutov3) or not __vantaAlive()
+                if not __vantaAlive() then return end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         pcall(function()
             if _G.RaceClickAutov4 and plr.Character:FindFirstChild("RaceEnergy") and plr.Character:FindFirstChild("RaceEnergy").Value == 1 then
                 Useskills("nil", "Y")
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         pcall(function()
             if _G.Safemode then
                 if plr.Character.Humanoid.Health / plr.Character.Humanoid.MaxHealth * 100 < Num_self then
@@ -6576,12 +6714,13 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 local tbl13 = {"SlashHit", "CurvedRing", "SwordSlash", "SlashTail"}
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if _G.DestroyHit then
             pcall(function()
                 for k, child in pairs(workspace._WorldOrigin:GetChildren()) do
@@ -6592,10 +6731,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if RDeath then
                 if replicated.Effect.Container:FindFirstChild("Death") then
@@ -6608,10 +6748,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if RemoveDamage then
                 replicated.Assets.GUI.DamageCounter.Enabled = false
@@ -6622,10 +6763,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         pcall(function()
             if getgenv().HopServerAdmin then
                 for k, player in pairs(game.Players:GetPlayers()) do
@@ -6655,11 +6797,13 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
     pcall(function()
         game:GetService("RunService").Stepped:Connect(function()
+            if not __vantaAlive() then return end
             if getgenv().NoClip then
                 for k, descendant in pairs(game.Players.LocalPlayer.Character:GetDescendants()) do
                     if descendant:IsA("BasePart") or descendant:IsA("Part") then
@@ -6672,63 +6816,69 @@ spawn(function()
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Melee then
                 statsSetings("Melee", pSats)
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Sword then
                 statsSetings("Sword", pSats)
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Gun then
                 statsSetings("Gun", pSats)
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_DevilFruit then
                 statsSetings("Devil", pSats)
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Defense then
                 statsSetings("Defense", pSats)
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(2) do
+    while __vantaAlive() and (task.wait(2)) do
         if _G.AutoBuyBait and _G.SelectedBait then
             pcall(function()
                 replicated.Modules.Net["RF/Craft"]:InvokeServer("Craft", _G.SelectedBait, {})
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 local fishReplicated = replicated:WaitForChild("FishReplicated", 10)
@@ -6756,6 +6906,7 @@ task.spawn(function()
 
     if ok2 and result2 then
         result2.OnClientEvent:Connect(function(arg, arg2)
+            if not __vantaAlive() then return end
             if arg ~= plr then
                 return
             end
@@ -6815,7 +6966,7 @@ FindCastTarget = function(arg, arg2, arg3)
 end
 
 task.spawn(function()
-    while task.wait(0.4) do
+    while __vantaAlive() and (task.wait(0.4)) do
         if _G.AutoFishing then
             pcall(function()
                 local character3 = plr.Character
@@ -6912,6 +7063,7 @@ task.spawn(function()
             tbl14.bite = false
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 HasQuest3 = function()
@@ -6928,7 +7080,7 @@ HasQuest3 = function()
 end
 
 task.spawn(function()
-    while task.wait(1) do
+    while __vantaAlive() and (task.wait(1)) do
         if _G.AutoFishingQuest then
             pcall(function()
                 if not HasQuest3() then
@@ -6937,40 +7089,44 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(5) do
+    while __vantaAlive() and (task.wait(5)) do
         if _G.AutoQuestComplete then
             pcall(function()
                 replicated.Modules.Net["RF/JobsRemoteFunction"]:InvokeServer("FishingNPC", "FinishQuest")
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(5) do
+    while __vantaAlive() and (task.wait(5)) do
         if _G.AutoSellFish then
             pcall(function()
                 replicated.Modules.Net["RF/JobsRemoteFunction"]:InvokeServer("FishingNPC", "SellFish")
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(0.5) do
+    while __vantaAlive() and (task.wait(0.5)) do
         if _G.AutoSkillZ then
             pcall(function()
                 replicated.Modules.Net["RF/JobToolAbilities"]:InvokeServer("Z", true)
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.TravelDres and plr.Data.Level.Value >= 700 then
                 if workspace.Map.Ice.Door.CanCollide == true and workspace.Map.Ice.Door.Transparency == 0 then
@@ -6980,7 +7136,8 @@ spawn(function()
                     repeat
                         wait()
                         _tp(CFrame.new(1347.7124, 37.3751602, -1325.6488))
-                    until not _G.TravelDres or Root.Position == CFrame.new(1347.7124, 37.3751602, -1325.6488).Position
+                    until (not _G.TravelDres or Root.Position == CFrame.new(1347.7124, 37.3751602, -1325.6488).Position) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 elseif workspace.Map.Ice.Door.CanCollide == false and workspace.Map.Ice.Door.Transparency == 1 then
                     if Enemies:FindFirstChild("Ice Admiral") then
                         for k, child in pairs(Enemies:GetChildren()) do
@@ -6988,7 +7145,8 @@ spawn(function()
                                 repeat
                                     task.wait()
                                     Attack.Kill(child, _G.TravelDres)
-                                until _G.TravelDres == false or child.Humanoid.Health <= 0
+                                until (_G.TravelDres == false or child.Humanoid.Health <= 0) or not __vantaAlive()
+                                if not __vantaAlive() then return end
 
                                 replicated.Remotes.CommF_:InvokeServer("TravelDressrosa")
                             end
@@ -7002,10 +7160,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.AutoZou and plr.Data.Level.Value >= 1500 then
                 if replicated.Remotes.CommF_:InvokeServer("BartiloQuestProgress", "Bartilo") == 3 then
@@ -7059,14 +7218,16 @@ spawn(function()
                                 repeat
                                     wait()
                                     Attack.Kill(ripIndra, _G.AutoZou)
-                                until not _G.AutoZou or not ripIndra.Parent or ripIndra.Humanoid.Health <= 0
+                                until (not _G.AutoZou or not ripIndra.Parent or ripIndra.Humanoid.Health <= 0) or not __vantaAlive()
+                                if not __vantaAlive() then return end
 
                                 Check = 2
 
                                 repeat
                                     wait()
                                     replicated.Remotes.CommF_:InvokeServer("F_", "TravelZou")
-                                until Check == 1
+                                until (Check == 1) or not __vantaAlive()
+                                if not __vantaAlive() then return end
                             else
                                 replicated.Remotes.CommF_:InvokeServer("F_", "ZQuestProgress", "Check")
                                 wait(0.1)
@@ -7081,12 +7242,14 @@ spawn(function()
                                 repeat
                                     wait()
                                     Attack.Kill(v11, _G.AutoZou)
-                                until not _G.AutoZou or not v11.Parent or v11.Humanoid.Health <= 0
+                                until (not _G.AutoZou or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                                if not __vantaAlive() then return end
                             else
                                 repeat
                                     wait()
                                     _tp(CFrame.new(2288.802, 15.1870775, 863.034607))
-                                until not _G.AutoZou or Root.Position == CFrame.new(2288.802, 15.1870775, 863.034607).Position
+                                until (not _G.AutoZou or Root.Position == CFrame.new(2288.802, 15.1870775, 863.034607).Position) or not __vantaAlive()
+                                if not __vantaAlive() then return end
 
                                 if Root.CFrame == CFrame.new(2288.802, 15.1870775, 863.034607) then
                                     notween(CFrame.new(2288.802, 15.1870775, 863.034607))
@@ -7103,7 +7266,8 @@ spawn(function()
                                 repeat
                                     wait()
                                     Attack.Kill(v11, _G.AutoZou)
-                                until not v11.Parent or v11.Humanoid.Health <= 0 or _G.AutoZou == false or not GuiShown("Quest")
+                                until (not v11.Parent or v11.Humanoid.Health <= 0 or _G.AutoZou == false or not GuiShown("Quest")) or not __vantaAlive()
+                                if not __vantaAlive() then return end
                             end)
                         else
                             _tp(CFrame.new(1057.92761, 137.614319, 1242.08069))
@@ -7118,7 +7282,8 @@ spawn(function()
                         repeat
                             wait()
                             Attack.Kill(Jeremy, _G.AutoZou)
-                        until not Jeremy.Parent or Jeremy.Humanoid.Health <= 0 or _G.AutoZou == false
+                        until (not Jeremy.Parent or Jeremy.Humanoid.Health <= 0 or _G.AutoZou == false) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(CFrame.new(2099.88159, 448.931, 648.997375))
                     end
@@ -7126,7 +7291,8 @@ spawn(function()
                     repeat
                         wait()
                         _tp(CFrame.new(-1836, 11, 1714))
-                    until not _G.AutoZou or Root.Position == CFrame.new(-1836, 11, 1714).Position
+                    until (not _G.AutoZou or Root.Position == CFrame.new(-1836, 11, 1714).Position) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     if Root.CFrame == CFrame.new(-1836, 11, 1714) then
                         notween(CFrame.new(-1836, 11, 1714))
@@ -7151,10 +7317,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Tushita then
                 if workspace.Map.Turtle:FindFirstChild("TushitaGate") then
@@ -7165,35 +7332,40 @@ spawn(function()
                         repeat
                             task.wait()
                             _tp(CFrame.new(-10752, 417, -9366))
-                        until not _G.Auto_Tushita or (CFrame.new(-10752, 417, -9366).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10
+                        until (not _G.Auto_Tushita or (CFrame.new(-10752, 417, -9366).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         wait(0.7)
 
                         repeat
                             task.wait()
                             _tp(CFrame.new(-11672, 334, -9474))
-                        until not _G.Auto_Tushita or (CFrame.new(-11672, 334, -9474).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10
+                        until (not _G.Auto_Tushita or (CFrame.new(-11672, 334, -9474).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         wait(0.7)
 
                         repeat
                             task.wait()
                             _tp(CFrame.new(-12132, 521, -10655))
-                        until not _G.Auto_Tushita or (CFrame.new(-12132, 521, -10655).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10
+                        until (not _G.Auto_Tushita or (CFrame.new(-12132, 521, -10655).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         wait(0.7)
 
                         repeat
                             task.wait()
                             _tp(CFrame.new(-13336, 486, -6985))
-                        until not _G.Auto_Tushita or (CFrame.new(-13336, 486, -6985).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10
+                        until (not _G.Auto_Tushita or (CFrame.new(-13336, 486, -6985).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         wait(0.7)
 
                         repeat
                             task.wait()
                             _tp(CFrame.new(-13489, 332, -7925))
-                        until not _G.Auto_Tushita or (CFrame.new(-13489, 332, -7925).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10
+                        until (not _G.Auto_Tushita or (CFrame.new(-13489, 332, -7925).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(CFrame.new(5148.03613, 162.352493, 910.548218))
                         wait(0.7)
@@ -7205,7 +7377,8 @@ spawn(function()
                         repeat
                             task.wait()
                             Attack.Kill(Longma, _G.Auto_Tushita)
-                        until Longma.Humanoid.Health <= 0 or not _G.Auto_Tushita or not Longma.Parent
+                        until (Longma.Humanoid.Health <= 0 or not _G.Auto_Tushita or not Longma.Parent) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     elseif replicated:FindFirstChild("Longma") then
                         _tp(replicated:FindFirstChild("Longma").HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                     end
@@ -7213,10 +7386,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Yama then
                 if replicated.Remotes.CommF_:InvokeServer("EliteHunter", "Progress") < 30 then
@@ -7232,7 +7406,8 @@ spawn(function()
                             repeat
                                 wait()
                                 Attack.Kill(Ghost, _G.Auto_Yama)
-                            until Ghost.Humanoid.Health <= 0 or not Ghost.Parent or not _G.Auto_Yama
+                            until (Ghost.Humanoid.Health <= 0 or not Ghost.Parent or not _G.Auto_Yama) or not __vantaAlive()
+                            if not __vantaAlive() then return end
 
                             fireclickdetector(workspace.Map.Waterfall.SealedKatana.Handle.ClickDetector)
                         end
@@ -7241,10 +7416,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if _G.Auto_Soul_Guitar then
             pcall(function()
                 local v11 = GetConnectionEnemies("Living Zombie")
@@ -7264,6 +7440,7 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 getT = function(arg)
@@ -7318,9 +7495,10 @@ end
 spawn(function()
     repeat
         task.wait()
-    until _G.Auto_Soul_Guitar
+    until (_G.Auto_Soul_Guitar) or not __vantaAlive()
+    if not __vantaAlive() then return end
 
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Soul_Guitar and World3 then
                 replicated.Remotes.CommF_:InvokeServer("gravestoneEvent", 2)
@@ -7341,7 +7519,8 @@ spawn(function()
                         repeat
                             task.wait()
                             Attack.Kill(v11, _G.Auto_Soul_Guitar)
-                        until not _G.Auto_Soul_Guitar or v11.Humanoid.Health <= 0 or not v11.Parent or workspace.Map["Haunted Castle"].SwampWater.Color ~= Color3.fromRGB(117, 0, 0)
+                        until (not _G.Auto_Soul_Guitar or v11.Humanoid.Health <= 0 or not v11.Parent or workspace.Map["Haunted Castle"].SwampWater.Color ~= Color3.fromRGB(117, 0, 0)) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(CFrame.new(-10170.7275390625, 138.6524658203125, 5934.26513671875))
                     end
@@ -7376,7 +7555,8 @@ spawn(function()
                         if v11 and v12 then
                             fireclickdetector(workspace.Map["Haunted Castle"].Tablet.Segment1:FindFirstChild("ClickDetector"))
                         end
-                    until v11 == v12
+                    until (v11 == v12) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     local v13, v14
 
@@ -7388,7 +7568,8 @@ spawn(function()
                         if v13 and v14 then
                             fireclickdetector(workspace.Map["Haunted Castle"].Tablet.Segment3:FindFirstChild("ClickDetector"))
                         end
-                    until v13 == v14
+                    until (v13 == v14) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     local v15, v16
 
@@ -7400,7 +7581,8 @@ spawn(function()
                         if v15 and v16 then
                             fireclickdetector(workspace.Map["Haunted Castle"].Tablet.Segment4:FindFirstChild("ClickDetector"))
                         end
-                    until v15 == v16
+                    until (v15 == v16) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     local v17, v18
 
@@ -7412,7 +7594,8 @@ spawn(function()
                         if v17 and v18 then
                             fireclickdetector(workspace.Map["Haunted Castle"].Tablet.Segment7:FindFirstChild("ClickDetector"))
                         end
-                    until v17 == v18
+                    until (v17 == v18) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     local v19, v20
 
@@ -7424,7 +7607,8 @@ spawn(function()
                         if v19 and v20 then
                             fireclickdetector(workspace.Map["Haunted Castle"].Tablet.Segment10:FindFirstChild("ClickDetector"))
                         end
-                    until v19 == v20
+                    until (v19 == v20) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     repeat
                         wait()
@@ -7433,7 +7617,8 @@ spawn(function()
                         fireclickdetector(workspace.Map["Haunted Castle"].Tablet.Segment6:FindFirstChild("ClickDetector"))
                         fireclickdetector(workspace.Map["Haunted Castle"].Tablet.Segment8:FindFirstChild("ClickDetector"))
                         fireclickdetector(workspace.Map["Haunted Castle"].Tablet.Segment9:FindFirstChild("ClickDetector"))
-                    until workspace.Map["Haunted Castle"].Tablet.Segment2.Line.Rotation.Z == 0 or workspace.Map["Haunted Castle"].Tablet.Segment5.Line.Rotation.Z == 0 or workspace.Map["Haunted Castle"].Tablet.Segment6.Line.Rotation.Z == 0 or workspace.Map["Haunted Castle"].Tablet.Segment8.Line.Rotation.Z == 0 or workspace.Map["Haunted Castle"].Tablet.Segment9.Line.Rotation.Z == 0
+                    until (workspace.Map["Haunted Castle"].Tablet.Segment2.Line.Rotation.Z == 0 or workspace.Map["Haunted Castle"].Tablet.Segment5.Line.Rotation.Z == 0 or workspace.Map["Haunted Castle"].Tablet.Segment6.Line.Rotation.Z == 0 or workspace.Map["Haunted Castle"].Tablet.Segment8.Line.Rotation.Z == 0 or workspace.Map["Haunted Castle"].Tablet.Segment9.Line.Rotation.Z == 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 elseif replicated.Remotes.CommF_:InvokeServer("GuitarPuzzleProgress", "Check").Pipes == false then
                     Quest1 = false
                     Quest2 = false
@@ -7458,10 +7643,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.AutoMatSoul and GetWP("Skull Guitar") == false then
                 if GetM("Bones") >= 500 and GetM("Ectoplasm") >= 250 and GetM("Dark Fragment") >= 1 then
@@ -7480,7 +7666,8 @@ spawn(function()
                             repeat
                                 task.wait()
                                 Attack.Kill(v11, _G.AutoMatSoul)
-                            until not _G.AutoMatSoul or not v11.Parent or v11.Humanoid.Health <= 0
+                            until (not _G.AutoMatSoul or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(923.21252441406, 126.9760055542, 32852.83203125))
                         end
@@ -7495,7 +7682,8 @@ spawn(function()
                             repeat
                                 task.wait()
                                 Attack.Kill(Darkbeard, _G.AutoMatSoul)
-                            until not _G.AutoMatSoul or Darkbeard.Humanoid.Health <= 0 or not Darkbeard.Parent
+                            until (not _G.AutoMatSoul or Darkbeard.Humanoid.Health <= 0 or not Darkbeard.Parent) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(3798.4575195313, 13.826690673828, -3399.806640625))
                         end
@@ -7519,7 +7707,8 @@ spawn(function()
                             repeat
                                 task.wait()
                                 Attack.Kill(v11, _G.AutoMatSoul)
-                            until not _G.AutoMatSoul or v11.Humanoid.Health <= 0 or not v11.Parent or v11.Humanoid.Health <= 0
+                            until (not _G.AutoMatSoul or v11.Humanoid.Health <= 0 or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(-9504.8564453125, 172.14292907714844, 6057.259765625))
                         end
@@ -7530,10 +7719,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.CDK then
                 local now = tick()
@@ -7562,7 +7752,8 @@ spawn(function()
                         end
 
                         _tp(v11.HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
-                    until not _G.CDK or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (not _G.CDK or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-12318.193359375, 601.9518432617188, -6538.662109375))
                     wait(0.5)
@@ -7571,17 +7762,18 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         pcall(function()
             local v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30
             local v31, v32, v33, v34, v35, v36, v37, v38, v39, v40, v41, v42, v43, v44, v45, v46, v47, v48, v49, v50
             local v51, v52, v53, v54, v55, v56, v57, v58, v59, v60, v61, v62, v63, v64, v65, v66, v67, v68, v69, n4
             n4 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n4 <= 29 then
                     if n4 == 1 then
                         if _G.CDK_YM and CDKEnsureDoor() then
@@ -7962,17 +8154,19 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         pcall(function()
             local v11, v12, v13, v14, v15, v16, v17, n4
             n4 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n4 == 1 then
                     if _G.CDK_YM and tonumber(CDKProgress().Evil) == -5 and (not workspace.Map:FindFirstChild("HellDimension") or (Root.Position - workspace.Map.HellDimension.Spawn.Position).Magnitude > 1000) then
                         n4 = 2
@@ -8074,18 +8268,20 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         pcall(function()
             local v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30
             local v31, v32, v33, v34, v35, v36, v37, v38, v39, v40, v41, v42, v43, v44, v45, n4
             n4 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n4 <= 31 then
                     if n4 == 1 then
                         if _G.CDK_TS and CDKEnsureDoor() then
@@ -8468,12 +8664,14 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Tp_LgS then
             pcall(function()
                 local character3 = plr.Character
@@ -8514,10 +8712,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.AutoPole then
             pcall(function()
                 local v11 = GetConnectionEnemies("Thunder God")
@@ -8526,17 +8725,19 @@ spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v11, _G.AutoPole)
-                    until not _G.AutoPole or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (not _G.AutoPole or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-7994.984375, 5761.025390625, -2088.6479492188))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.AutoPoleV2 then
                 if not GetBP("Pole (1st Form)") then
@@ -8581,10 +8782,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         pcall(function()
             if _G.AutoSaw then
                 local v11 = GetConnectionEnemies("The Saw")
@@ -8593,22 +8795,24 @@ spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v11, _G.AutoSaw)
-                    until _G.AutoSaw == false or v11.Humanoid.Health <= 0
+                    until (_G.AutoSaw == false or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-784.89715576172, 72.427383422852, 1603.5822753906))
                 end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         pcall(function()
             local v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, n4
             n4 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n4 == 1 then
                     if _G.AutoSaber and plr.Data.Level.Value >= 200 and not plr.Backpack:FindFirstChild("Saber") and not plr.Character:FindFirstChild("Saber") then
                         n4 = 2
@@ -8799,12 +9003,14 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         if _G.AutoColShad then
             pcall(function()
                 local Cyborg = GetConnectionEnemies("Cyborg")
@@ -8813,22 +9019,24 @@ spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(Cyborg, _G.AutoColShad)
-                    until _G.AutoColShad == false or not Cyborg.Parent or Cyborg.Humanoid.Health <= 0
+                    until (_G.AutoColShad == false or not Cyborg.Parent or Cyborg.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(6094.0249023438, 73.770050048828, 3825.7348632813))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         pcall(function()
             local v11, v12, v13, v14, v15, v16, n4
             n4 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n4 == 1 then
                     if _G.AutoGetUsoap then
                         n4 = 2
@@ -8869,12 +9077,14 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Greybeard then
             pcall(function()
                 if GetWP("Bisento") then
@@ -8886,7 +9096,8 @@ spawn(function()
                             repeat
                                 wait()
                                 Attack.Kill(Greybeard, _G.Greybeard)
-                            until _G.Greybeard == false or not Greybeard.Parent or Greybeard.Humanoid.Health <= 0
+                            until (_G.Greybeard == false or not Greybeard.Parent or Greybeard.Humanoid.Health <= 0) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(-5023.38330078125, 28.65203285217285, 4332.3818359375))
                         end
@@ -8897,10 +9108,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.WardenBoss then
             pcall(function()
                 local v11 = GetConnectionEnemies("Chief Warden")
@@ -8909,17 +9121,19 @@ spawn(function()
                     repeat
                         wait()
                         Attack.Kill(v11, _G.WardenBoss)
-                    until _G.WardenBoss == false or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (_G.WardenBoss == false or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(5206.92578, 0.997753382, 814.976746, 0.342041343, -0.00062915677, 0.939684749, 0.00191645394, 0.999998152, -2.80422337e-05, -0.939682961, 0.00181045406, 0.342041939))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.MarinesCoat then
             pcall(function()
                 local v11 = GetConnectionEnemies("Vice Admiral")
@@ -8928,17 +9142,19 @@ spawn(function()
                     repeat
                         wait()
                         Attack.Kill(v11, _G.MarinesCoat)
-                    until _G.MarinesCoat == false or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (_G.MarinesCoat == false or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-5006.5454101563, 88.032081604004, 4353.162109375))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.SwanCoat then
             pcall(function()
                 local Swan = GetConnectionEnemies("Swan")
@@ -8947,13 +9163,15 @@ spawn(function()
                     repeat
                         wait()
                         Attack.Kill(Swan, _G.SwanCoat)
-                    until _G.SwanCoat == false or not Swan.Parent or Swan.Humanoid.Health <= 0
+                    until (_G.SwanCoat == false or not Swan.Parent or Swan.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(5325.09619, 7.03906584, 719.570679, -0.309060812, 0, 0.951042235, 0, 1, 0, -0.951042235, 0, -0.309060812))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
@@ -8961,7 +9179,7 @@ spawn(function()
         local v11, n4
         n4 = 1
 
-        while true do
+        while __vantaAlive() do
             if n4 == 1 then
                 if wait(0.1) then
                     n4 = 2
@@ -8998,11 +9216,12 @@ spawn(function()
                 return
             end
         end
+        if not __vantaAlive() then return end
     end)
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         pcall(function()
             if _G.KeysRen then
                 if not plr.Backpack:FindFirstChild(RenMon[3]) and not plr.Character:FindFirstChild(RenMon[3]) then
@@ -9012,7 +9231,8 @@ spawn(function()
                         repeat
                             task.wait()
                             Attack.Kill(v11, _G.KeysRen)
-                        until plr.Backpack:FindFirstChild(RenMon[3]) or _G.KeysRen == false or not v11.Parent or v11.Humanoid.Health <= 0
+                        until (plr.Backpack:FindFirstChild(RenMon[3]) or _G.KeysRen == false or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(CFrame.new(5439.716796875, 84.420944213867, -6715.1635742188))
                     end
@@ -9024,10 +9244,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         pcall(function()
             if _G.AutoTridentW2 then
                 local v11 = GetConnectionEnemies("Tide Keeper")
@@ -9036,17 +9257,19 @@ spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v11, _G.AutoTridentW2)
-                    until _G.AutoTridentW2 == false or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (_G.AutoTridentW2 == false or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-3795.6423339844, 105.88877105713, -11421.307617188))
                 end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         pcall(function()
             if _G.LongsWord then
                 local Diamond = GetConnectionEnemies("Diamond")
@@ -9055,17 +9278,19 @@ spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(Diamond, _G.LongsWord)
-                    until _G.LongsWord == false or not Diamond.Parent or Diamond.Humanoid.Health <= 0
+                    until (_G.LongsWord == false or not Diamond.Parent or Diamond.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-1576.7166748047, 198.59265136719, 13.724286079407))
                 end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.BlackSpikey then
             pcall(function()
                 local Jeremy = GetConnectionEnemies("Jeremy")
@@ -9074,17 +9299,19 @@ spawn(function()
                     repeat
                         wait()
                         Attack.Kill(Jeremy, _G.BlackSpikey)
-                    until _G.BlackSpikey == false or not Jeremy.Parent or Jeremy.Humanoid.Health <= 0
+                    until (_G.BlackSpikey == false or not Jeremy.Parent or Jeremy.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(2006.9261474609, 448.95666503906, 853.98284912109))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.DarkBladev3 and World2 then
                 if not GetBP("Dark Blade") then
@@ -9097,7 +9324,8 @@ spawn(function()
                             repeat
                                 wait()
                                 _tp(CFrame.new(-5719.36376953125, 48.50590515136719, -782.9759521484375))
-                            until not _G.DarkBladev3 or Root.Position == CFrame.new(-5719.36376953125, 48.50590515136719, -782.9759521484375).Position
+                            until (not _G.DarkBladev3 or Root.Position == CFrame.new(-5719.36376953125, 48.50590515136719, -782.9759521484375).Position) or not __vantaAlive()
+                            if not __vantaAlive() then return end
 
                             fireclickdetector(workspace.Map.GraveIsland.Mountain.Rocks.Button.ClickDetector)
                         end
@@ -9110,10 +9338,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.AutoEcBoss then
                 if GetM("Ectoplasm") >= 99 then
@@ -9125,7 +9354,8 @@ spawn(function()
                         repeat
                             wait()
                             Attack.Kill(v11, _G.AutoEcBoss)
-                        until not _G.AutoEcBoss or not v11.Parent or v11.Humanoid.Health <= 0
+                        until (not _G.AutoEcBoss or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(923.21252441406, 126.9760055542, 32852.83203125))
                         wait(0.5)
@@ -9135,10 +9365,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.Auto_Def_DarkCoat then
             pcall(function()
                 if GetBP("Fist of Darkness") and not workspace.Enemies:FindFirstChild("Darkbeard") then
@@ -9150,23 +9381,26 @@ spawn(function()
                         repeat
                             wait()
                             Attack.Kill(Darkbeard, _G.Auto_Def_DarkCoat)
-                        until _G.Auto_Def_DarkCoat == false or not Darkbeard.Parent or Darkbeard.Humanoid.Health <= 0
+                        until (_G.Auto_Def_DarkCoat == false or not Darkbeard.Parent or Darkbeard.Humanoid.Health <= 0) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     end
                 elseif not GetBP("Fist of Darkness") and not GetConnectionEnemies("Darkbeard") then
                     repeat
                         wait(0.1)
                         _G.AutoFarmChest = true
-                    until not _G.Auto_Def_DarkCoat or GetBP("Fist of Darkness") or GetConnectionEnemies("Darkbeard")
+                    until (not _G.Auto_Def_DarkCoat or GetBP("Fist of Darkness") or GetConnectionEnemies("Darkbeard")) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     _G.AutoFarmChest = false
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.Auto_DonAcces then
             pcall(function()
                 if replicated.Remotes.CommF_:InvokeServer("GetUnlockables").FlamingoAccess == nil and plr.Data.Level.Value >= 1500 then
@@ -9215,10 +9449,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         if _G.Auto_SwanGG then
             pcall(function()
                 local v11 = GetConnectionEnemies("Don Swan")
@@ -9227,17 +9462,19 @@ spawn(function()
                     repeat
                         wait()
                         Attack.Kill(v11, _G.Auto_SwanGG)
-                    until _G.Auto_SwanGG == false or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (_G.Auto_SwanGG == false or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(2286.2004394531, 15.177839279175, 863.8388671875))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.AutoBigmom then
             pcall(function()
                 local v11 = GetConnectionEnemies("Cake Queen")
@@ -9246,17 +9483,19 @@ spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v11, _G.AutoBigmom)
-                    until not _G.AutoBigmom or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (not _G.AutoBigmom or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-709.3132934570312, 381.6005859375, -11011.396484375))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Cavender then
                 local v11 = GetConnectionEnemies("Beautiful Pirate")
@@ -9265,17 +9504,19 @@ spawn(function()
                     repeat
                         wait()
                         Attack.Kill(v11, _G.Auto_Cavender)
-                    until not _G.Auto_Cavender or v11.Humanoid.Health <= 0
+                    until (not _G.Auto_Cavender or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(5283.609375, 22.56223487854, -110.78285217285))
                 end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.TwinHook then
                 local v11 = GetConnectionEnemies("Captain Elephant")
@@ -9284,7 +9525,8 @@ spawn(function()
                     repeat
                         wait()
                         Attack.Kill(v11, _G.TwinHook)
-                    until not _G.TwinHook or v11.Humanoid.Health <= 0
+                    until (not _G.TwinHook or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(-12471.169921875, 374.94024658203, -7551.677734375))
                     wait(0.2)
@@ -9293,13 +9535,14 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
     local v11, n4
     n4 = 1
 
-    while true do
+    while __vantaAlive() do
         if n4 == 1 then
             if wait(Sec) then
                 n4 = 2
@@ -9336,10 +9579,11 @@ spawn(function()
             return
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         if _G.AutoKilo then
             pcall(function()
                 local v11 = GetConnectionEnemies("Kilo Admiral")
@@ -9348,17 +9592,19 @@ spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(v11, _G.AutoKilo)
-                    until not _G.AutoKilo or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (not _G.AutoKilo or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(2764.2233886719, 432.46154785156, -7144.4580078125))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if _G.Tp_MasterA then
             pcall(function()
                 for k, child in pairs(replicated.NPCs:GetChildren()) do
@@ -9369,6 +9615,7 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
@@ -9376,7 +9623,7 @@ spawn(function()
         local Stone, v11, vector, cframe3, v12, v13, vector2, cframe4, v14, cframe5, n4
         n4 = 1
 
-        while true do
+        while __vantaAlive() do
             if n4 <= 18 then
                 if n4 == 1 then
                     n4 = 2
@@ -9598,11 +9845,12 @@ spawn(function()
                 return
             end
         end
+        if not __vantaAlive() then return end
     end)
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         pcall(function()
             if _G.obsFarm then
                 replicated.Remotes.CommE:FireServer("Ken", true)
@@ -9616,10 +9864,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         pcall(function()
             if _G.obsFarm then
                 if World1 then
@@ -9628,12 +9877,14 @@ spawn(function()
                             repeat
                                 wait()
                                 plr.Character.HumanoidRootPart.CFrame = workspace.Enemies:FindFirstChild("Galley Captain").HumanoidRootPart.CFrame * CFrame.new(3, 0, 0)
-                            until _G.obsFarm == false or KenTest == false
+                            until (_G.obsFarm == false or KenTest == false) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             repeat
                                 wait()
                                 plr.Character.HumanoidRootPart.CFrame = workspace.Enemies:FindFirstChild("Galley Captain").HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0)
-                            until _G.obsFarm == false or KenTest
+                            until (_G.obsFarm == false or KenTest) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         end
                     else
                         _tp(CFrame.new(5533.29785, 88.1079102, 4852.3916))
@@ -9644,12 +9895,14 @@ spawn(function()
                             repeat
                                 wait()
                                 plr.Character.HumanoidRootPart.CFrame = workspace.Enemies:FindFirstChild("Lava Pirate").HumanoidRootPart.CFrame * CFrame.new(3, 0, 0)
-                            until _G.obsFarm == false or KenTest == false
+                            until (_G.obsFarm == false or KenTest == false) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             repeat
                                 wait()
                                 plr.Character.HumanoidRootPart.CFrame = workspace.Enemies:FindFirstChild("Lava Pirate").HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0)
-                            until _G.obsFarm == false or KenTest
+                            until (_G.obsFarm == false or KenTest) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         end
                     else
                         _tp(CFrame.new(-5478.39209, 15.9775667, -5246.9126))
@@ -9660,12 +9913,14 @@ spawn(function()
                             repeat
                                 wait()
                                 _tp(workspace.Enemies:FindFirstChild("Venomous Assailant").HumanoidRootPart.CFrame * CFrame.new(3, 0, 0))
-                            until _G.obsFarm == false or KenTest == false
+                            until (_G.obsFarm == false or KenTest == false) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             repeat
                                 wait()
                                 _tp(workspace.Enemies:FindFirstChild("Venomous Assailant").HumanoidRootPart.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
-                            until _G.obsFarm == false or KenTest
+                            until (_G.obsFarm == false or KenTest) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         end
                     else
                         _tp(CFrame.new(4530.3540039063, 656.75695800781, -131.60952758789))
@@ -9674,10 +9929,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.AutoKenVTWO then
             pcall(function()
                 local cframe3 = CFrame.new(-12444.78515625, 332.40396118164, -7673.1806640625)
@@ -9692,7 +9948,8 @@ spawn(function()
                         repeat
                             wait()
                             Attack.Kill(v11, _G.AutoKenVTWO)
-                        until not _G.AutoKenVTWO or v11.Humanoid.Health <= 0 or not GuiShown("Quest")
+                        until (not _G.AutoKenVTWO or v11.Humanoid.Health <= 0 or not GuiShown("Quest")) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(cframe5)
                     end
@@ -9703,7 +9960,8 @@ spawn(function()
                         repeat
                             wait()
                             Attack.Kill(v11, _G.AutoKenVTWO)
-                        until not _G.AutoKenVTWO or v11.Humanoid.Health <= 0 or not GuiShown("Quest")
+                        until (not _G.AutoKenVTWO or v11.Humanoid.Health <= 0 or not GuiShown("Quest")) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(cframe6)
                     end
@@ -9763,7 +10021,8 @@ spawn(function()
                         repeat
                             wait()
                             _tp(cframe3)
-                        until _G.AutoKenVTWO or plr.Character.HumanoidRootPart.CFrame == cframe3
+                        until (_G.AutoKenVTWO or plr.Character.HumanoidRootPart.CFrame == cframe3) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         replicated.Remotes.CommF_:InvokeServer("CitizenQuestProgress", "Citizen")
                     end
@@ -9783,10 +10042,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         pcall(function()
             if _G.Bartilo_Quest and Lv >= 850 then
                 if replicated.Remotes.CommF_:InvokeServer("BartiloQuestProgress", "Bartilo") == 0 then
@@ -9805,7 +10065,8 @@ spawn(function()
                                     else
                                         replicated.Remotes.CommF_:InvokeServer("AbandonQuest")
                                     end
-                                until _G.Bartilo_Quest == false or not v11.Parent or v11.Humanoid.Health <= 0 or not GuiShown("Quest") or not v11:FindFirstChild("HumanoidRootPart")
+                                until (_G.Bartilo_Quest == false or not v11.Parent or v11.Humanoid.Health <= 0 or not GuiShown("Quest") or not v11:FindFirstChild("HumanoidRootPart")) or not __vantaAlive()
+                                if not __vantaAlive() then return end
                             end
                         else
                             _tp(CFrame.new(970.369446, 142.653198, 1217.3667, 0.162079468, -4.85452638e-08, -0.986777723, 1.03357589e-08, 1, -4.74980872e-08, 0.986777723, -2.50063148e-09, 0.162079468))
@@ -9814,7 +10075,8 @@ spawn(function()
                         repeat
                             wait()
                             _tp(CFrame.new(-461.533203, 72.3478546, 300.311096, 0.050853312, -0.0, -0.998706102, 0, 1, -0.0, 0.998706102, 0, 0.050853312))
-                        until (CFrame.new(-461.533203, 72.3478546, 300.311096, 0.050853312, -0.0, -0.998706102, 0, 1, -0.0, 0.998706102, 0, 0.050853312).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 20 or _G.Bartilo_Quest == false
+                        until ((CFrame.new(-461.533203, 72.3478546, 300.311096, 0.050853312, -0.0, -0.998706102, 0, 1, -0.0, 0.998706102, 0, 0.050853312).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 20 or _G.Bartilo_Quest == false) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         if (CFrame.new(-461.533203, 72.3478546, 300.311096, 0.050853312, -0.0, -0.998706102, 0, 1, -0.0, 0.998706102, 0, 0.050853312).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 1 then
                             replicated.Remotes.CommF_:InvokeServer("StartQuest", "BartiloQuest", 1)
@@ -9828,7 +10090,8 @@ spawn(function()
                         repeat
                             task.wait()
                             Attack.Kill(Jeremy, _G.Bartilo_Quest)
-                        until _G.Bartilo_Quest == false or not Jeremy.Parent or Jeremy.Humanoid.Health <= 0 or not GuiShown("Quest") or not Jeremy:FindFirstChild("HumanoidRootPart")
+                        until (_G.Bartilo_Quest == false or not Jeremy.Parent or Jeremy.Humanoid.Health <= 0 or not GuiShown("Quest") or not Jeremy:FindFirstChild("HumanoidRootPart")) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(CFrame.new(2158.97412, 449.056244, 705.411682, -0.754199564, -4.17389057e-09, -0.656645238, -4.47752875e-08, 1, 4.50709301e-08, 0.656645238, 6.3393955e-08, -0.754199564))
                     end
@@ -9836,7 +10099,8 @@ spawn(function()
                     repeat
                         wait()
                         _tp(CFrame.new(-1830.83972, 10.5578213, 1680.60229, 0.979988456, -2.02152783e-08, -0.199054286, 2.20792113e-08, 1, 7.1442483e-09, 0.199054286, -1.13962431e-08, 0.979988456))
-                    until (CFrame.new(-1830.83972, 10.5578213, 1680.60229, 0.979988456, -2.02152783e-08, -0.199054286, 2.20792113e-08, 1, 7.1442483e-09, 0.199054286, -1.13962431e-08, 0.979988456).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 1 or _G.Bartilo_Quest == false
+                    until ((CFrame.new(-1830.83972, 10.5578213, 1680.60229, 0.979988456, -2.02152783e-08, -0.199054286, 2.20792113e-08, 1, 7.1442483e-09, 0.199054286, -1.13962431e-08, 0.979988456).Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 1 or _G.Bartilo_Quest == false) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     wait(0.5)
                     plr.Character.HumanoidRootPart.CFrame = workspace.Map.Dressrosa.BartiloPlates.Plate1.CFrame
@@ -9859,10 +10123,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.CitizenQuest then
                 if Lv >= 1800 and replicated.Remotes.CommF_:InvokeServer("CitizenQuestProgress").KilledBandits == false then
@@ -9873,7 +10138,8 @@ spawn(function()
                             repeat
                                 task.wait()
                                 Attack.Kill(v11, _G.CitizenQuest)
-                            until _G.CitizenQuest == false or not v11.Parent or v11.Humanoid.Health <= 0 or not GuiShown("Quest")
+                            until (_G.CitizenQuest == false or not v11.Parent or v11.Humanoid.Health <= 0 or not GuiShown("Quest")) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(-13206.452148438, 425.89199829102, -7964.5537109375))
                         end
@@ -9893,7 +10159,8 @@ spawn(function()
                             repeat
                                 task.wait()
                                 Attack.Kill(v11, _G.CitizenQuest)
-                            until _G.CitizenQuest == false or v11.Humanoid.Health <= 0 or not v11.Parent or not GuiShown("Quest")
+                            until (_G.CitizenQuest == false or v11.Humanoid.Health <= 0 or not v11.Parent or not GuiShown("Quest")) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(-13374.889648438, 421.27752685547, -8225.208984375))
                         end
@@ -9911,10 +10178,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.DummyMan then
             pcall(function()
                 if GuiShown("Quest") then
@@ -9924,7 +10192,8 @@ spawn(function()
                         repeat
                             wait()
                             Attack.Kill(v11, _G.DummyMan)
-                        until not _G.DummyMan or not v11.Parent or v11.Humanoid.Health <= 0
+                        until (not _G.DummyMan or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     else
                         _tp(CFrame.new(3688.005126953125, 12.746943473815918, 170.20953369140625))
                     end
@@ -9934,10 +10203,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_SuperHuman then
                 local value = plr.Data.Beli.Value
@@ -9989,10 +10259,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.AutoDeathStep then
             pcall(function()
                 if plr:FindFirstChild("WeaponAssetCache") and not GetBP("Death Step") then
@@ -10012,7 +10283,8 @@ spawn(function()
                             repeat
                                 wait()
                                 _tp(CFrame.new(6371.2001953125, 296.63433837890625, -6841.18115234375))
-                            until not _G.AutoDeathStep or Root.Position == CFrame.new(6371.2001953125, 296.63433837890625, -6841.18115234375).Position
+                            until (not _G.AutoDeathStep or Root.Position == CFrame.new(6371.2001953125, 296.63433837890625, -6841.18115234375).Position) or not __vantaAlive()
+                            if not __vantaAlive() then return end
 
                             if Root.CFrame == CFrame.new(6371.2001953125, 296.63433837890625, -6841.18115234375) then
                                 replicated.Remotes.CommF_:InvokeServer("BuyDeathStep")
@@ -10024,7 +10296,8 @@ spawn(function()
                                 repeat
                                     wait()
                                     Attack.Kill(v11, _G.AutoDeathStep)
-                                until not v11.Parent or v11.Humanoid.Health <= 0 or _G.AutoDeathStep == false or GetBP("Library Key") or GetBP("Death Step")
+                                until (not v11.Parent or v11.Humanoid.Health <= 0 or _G.AutoDeathStep == false or GetBP("Library Key") or GetBP("Death Step")) or not __vantaAlive()
+                                if not __vantaAlive() then return end
                             else
                                 _tp(CFrame.new(5668.9780273438, 28.519989013672, -6483.3520507813))
                             end
@@ -10034,10 +10307,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Auto_SharkMan_Karate then
             pcall(function()
                 if plr:FindFirstChild("WeaponAssetCache") and not GetBP("Sharkman Karate") then
@@ -10058,7 +10332,8 @@ spawn(function()
                                 repeat
                                     wait()
                                     _tp(CFrame.new(-2604.6958, 239.432526, -10315.1982, 0.0425701365, 0, -0.999093413, 0, 1, 0, 0.999093413, 0, 0.0425701365))
-                                until not _G.Auto_SharkMan_Karate or Root.Position == CFrame.new(-2604.6958, 239.432526, -10315.1982, 0.0425701365, 0, -0.999093413, 0, 1, 0, 0.999093413, 0, 0.0425701365).Position
+                                until (not _G.Auto_SharkMan_Karate or Root.Position == CFrame.new(-2604.6958, 239.432526, -10315.1982, 0.0425701365, 0, -0.999093413, 0, 1, 0, 0.999093413, 0, 0.0425701365).Position) or not __vantaAlive()
+                                if not __vantaAlive() then return end
 
                                 replicated.Remotes.CommF_:InvokeServer("BuySharkmanKarate")
                             end
@@ -10069,7 +10344,8 @@ spawn(function()
                                 repeat
                                     wait()
                                     Attack.Kill(v11, _G.Auto_SharkMan_Karate)
-                                until not v11.Parent or v11.Humanoid.Health <= 0 or _G.Auto_SharkMan_Karate == false or GetBP("Water Key") or GetBP("Sharkman Karate")
+                                until (not v11.Parent or v11.Humanoid.Health <= 0 or _G.Auto_SharkMan_Karate == false or GetBP("Water Key") or GetBP("Sharkman Karate")) or not __vantaAlive()
+                                if not __vantaAlive() then return end
                             else
                                 _tp(CFrame.new(-3053.9814453125, 237.18954467773, -10145.0390625))
                             end
@@ -10079,10 +10355,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Auto_Electric_Claw then
             pcall(function()
                 if plr:FindFirstChild("WeaponAssetCache") then
@@ -10100,7 +10377,8 @@ spawn(function()
                         repeat
                             _G.AutoFarm_Bone = true
                             wait()
-                        until not _G.Auto_Electric_Claw or GetBP("Electric Claw")
+                        until (not _G.Auto_Electric_Claw or GetBP("Electric Claw")) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         _G.AutoFarm_Bone = false
                     end
@@ -10108,10 +10386,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.AutoDragonTalon then
             pcall(function()
                 if plr:FindFirstChild("WeaponAssetCache") then
@@ -10126,7 +10405,8 @@ spawn(function()
                         repeat
                             _G.AutoFarm_Bone = true
                             wait()
-                        until not _G.AutoDragonTalon or GetBP("Dragon Talon")
+                        until (not _G.AutoDragonTalon or GetBP("Dragon Talon")) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         _G.AutoFarm_Bone = false
                     end
@@ -10134,10 +10414,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         pcall(function()
             if _G.Auto_God_Human then
                 if replicated.Remotes.CommF_:InvokeServer("BuyGodhuman", true) == "Bring me 20 Fish Tails, 20 Magma Ore, 10 Dragon Scales and 10 Mystic Droplets." then
@@ -10179,10 +10460,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Snaguine then
             pcall(function()
                 if not GetBP("Sanguine Art") then
@@ -10209,7 +10491,8 @@ spawn(function()
                                 repeat
                                     task.wait()
                                     Attack.Kill(Vampire, _G.Snaguine)
-                                until not _G.Snaguine or Vampire.Humanoid.Health <= 0 or not Vampire.Parent
+                                until (not _G.Snaguine or Vampire.Humanoid.Health <= 0 or not Vampire.Parent) or not __vantaAlive()
+                                if not __vantaAlive() then return end
                             else
                                 _tp(CFrame.new(-6041.29248046875, 6.402710914611816, -1304.63330078125))
                             end
@@ -10226,7 +10509,8 @@ spawn(function()
                                 repeat
                                     task.wait()
                                     Attack.Kill(v11, _G.Snaguine)
-                                until not _G.Snaguine or v11.Humanoid.Health <= 0 or not v11.Parent
+                                until (not _G.Snaguine or v11.Humanoid.Health <= 0 or not v11.Parent) or not __vantaAlive()
+                                if not __vantaAlive() then return end
                             else
                                 _tp(CFrame.new(-9495.6806640625, 453.58624267578125, 5977.3486328125))
                             end
@@ -10243,7 +10527,8 @@ spawn(function()
                                 repeat
                                     task.wait()
                                     Attack.Kill(Darkbeard, _G.Snaguine)
-                                until not _G.Snaguine or Darkbeard.Humanoid.Health <= 0 or not Darkbeard.Parent
+                                until (not _G.Snaguine or Darkbeard.Humanoid.Health <= 0 or not Darkbeard.Parent) or not __vantaAlive()
+                                if not __vantaAlive() then return end
                             else
                                 _tp(CFrame.new(3798.4575195313, 13.826690673828, -3399.806640625))
                             end
@@ -10255,10 +10540,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if _G.FindMirage then
             pcall(function()
                 if workspace._WorldOrigin.Locations:FindFirstChild("Mirage Island", true) then
@@ -10282,7 +10568,8 @@ spawn(function()
                                 else
                                     _tp(CFrame.new(-10000000, 150, 37016.25))
                                 end
-                            until not _G.FindMirage or (cframe3.Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10 or workspace._WorldOrigin.Locations:FindFirstChild("Mirage Island") or plr.Character.Humanoid.Sit == false
+                            until (not _G.FindMirage or (cframe3.Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10 or workspace._WorldOrigin.Locations:FindFirstChild("Mirage Island") or plr.Character.Humanoid.Sit == false) or not __vantaAlive()
+                            if not __vantaAlive() then return end
 
                             plr.Character.Humanoid.Sit = false
                         end
@@ -10298,10 +10585,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(0.1) do
+    while __vantaAlive() and (task.wait(0.1)) do
         pcall(function()
             if _G.AutoMysticIsland then
                 for k, child in pairs(game:GetService("Workspace")._WorldOrigin.Locations:GetChildren()) do
@@ -10312,10 +10600,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.HighestMirage then
             pcall(function()
                 if workspace._WorldOrigin.Locations:FindFirstChild("Mirage Island", true) then
@@ -10324,6 +10613,7 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
@@ -10331,7 +10621,7 @@ spawn(function()
         local v11, v12, v13, v14, v15, v16, n4
         n4 = 1
 
-        while true do
+        while __vantaAlive() do
             if n4 == 1 then
                 if wait(0.1) then
                     n4 = 2
@@ -10371,6 +10661,7 @@ spawn(function()
                 return
             end
         end
+        if not __vantaAlive() then return end
     end)
 end)
 
@@ -10379,7 +10670,7 @@ spawn(function()
         local v11, v12, v13, v14, v15, v16, n4
         n4 = 1
 
-        while true do
+        while __vantaAlive() do
             if n4 == 1 then
                 n4 = 2
             elseif n4 == 2 then
@@ -10430,11 +10721,12 @@ spawn(function()
                 return
             end
         end
+        if not __vantaAlive() then return end
     end)
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if _G.Addealer then
             pcall(function()
                 for k, child in pairs(replicated.NPCs:GetChildren()) do
@@ -10445,10 +10737,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         if _G.FarmChestM then
             pcall(function()
                 if workspace.Map:FindFirstChild("MysticIsland").Chests:FindFirstChild("DiamondChest") or workspace.Map:FindFirstChild("MysticIsland").Chests:FindFirstChild("FragChest") then
@@ -10481,6 +10774,7 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 MoveCamtoMoon = function()
@@ -10489,13 +10783,14 @@ MoveCamtoMoon = function()
 end
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if LookM then
             MoveCamtoMoon()
             wait(0.1)
             replicated.Remotes.CommE:FireServer("ActivateAbility")
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 MoveCamtoMoon = function()
@@ -10505,7 +10800,7 @@ MoveCamtoMoon = function()
 end
 
 task.spawn(function()
-    while task.wait(0.1) do
+    while __vantaAlive() and (task.wait(0.1)) do
         if LookMV3 then
             MoveCamtoMoon()
             replicated.Remotes.CommE:FireServer("ActivateAbility")
@@ -10514,10 +10809,11 @@ task.spawn(function()
             UserInputService:SendKeyEvent(false, "T", false, game)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Mink then
                 if replicated.Remotes.CommF_:InvokeServer("Alchemist", "1") == 2 then
@@ -10542,7 +10838,8 @@ spawn(function()
                             repeat
                                 wait()
                                 Attack.Kill(v11, _G.Auto_Mink)
-                            until GetBP("Flower 3") or not v11.Parent or v11.Humanoid.Health <= 0 or _G.Auto_Mink == false
+                            until (GetBP("Flower 3") or not v11.Parent or v11.Humanoid.Health <= 0 or _G.Auto_Mink == false) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(980.0985107421875, 121.331298828125, 1287.2093505859375))
                         end
@@ -10553,10 +10850,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Human then
                 if replicated.Remotes.CommF_:InvokeServer("Alchemist", "1") == -2 then
@@ -10569,7 +10867,8 @@ spawn(function()
                             repeat
                                 wait()
                                 Attack.Kill(v11, _G.Auto_Human)
-                            until v11.Humanoid.Health <= 0 or not v11.Parent or not _G.Auto_Human
+                            until (v11.Humanoid.Health <= 0 or not v11.Parent or not _G.Auto_Human) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(-2172.7399902344, 103.32216644287, -4015.025390625))
                         end
@@ -10580,7 +10879,8 @@ spawn(function()
                             repeat
                                 wait()
                                 Attack.Kill(v12, _G.Auto_Human)
-                            until v12.Humanoid.Health <= 0 or not v12.Parent or not _G.Auto_Human
+                            until (v12.Humanoid.Health <= 0 or not v12.Parent or not _G.Auto_Human) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(2006.9261474609, 448.95666503906, 853.98284912109))
                         end
@@ -10591,7 +10891,8 @@ spawn(function()
                             repeat
                                 wait()
                                 Attack.Kill(v13, _G.Auto_Human)
-                            until v13.Humanoid.Health <= 0 or not v13.Parent or not _G.Auto_Human
+                            until (v13.Humanoid.Health <= 0 or not v13.Parent or not _G.Auto_Human) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(-1576.7166748047, 198.59265136719, 13.724286079407))
                         end
@@ -10610,7 +10911,8 @@ spawn(function()
                             repeat
                                 wait()
                                 Attack.Kill(v11, _G.Auto_Human)
-                            until plr.Backpack:FindFirstChild("Flower 3") or not v11.Parent or v11.Humanoid.Health <= 0 or _G.Auto_Human == false
+                            until (plr.Backpack:FindFirstChild("Flower 3") or not v11.Parent or v11.Humanoid.Health <= 0 or _G.Auto_Human == false) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(980.0985107421875, 121.331298828125, 1287.2093505859375))
                         end
@@ -10621,15 +10923,16 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             local v11, v12, v13, v14, v15, v16, v17, n4
             n4 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n4 == 1 then
                     if _G.Auto_Skypiea then
                         n4 = 2
@@ -10758,12 +11061,14 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Fish then
                 if replicated.Remotes.CommF_:InvokeServer("Alchemist", "1") == -2 then
@@ -10786,7 +11091,8 @@ spawn(function()
                             repeat
                                 wait()
                                 Attack.Kill(v11, _G.Auto_Fish)
-                            until plr.Backpack:FindFirstChild("Flower 3") or not v11.Parent or v11.Humanoid.Health <= 0 or _G.Auto_Fish == false
+                            until (plr.Backpack:FindFirstChild("Flower 3") or not v11.Parent or v11.Humanoid.Health <= 0 or _G.Auto_Fish == false) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(980.0985107421875, 121.331298828125, 1287.2093505859375))
                         end
@@ -10797,10 +11103,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Lver then
             pcall(function()
                 for k, descendant in pairs(workspace.Map["Temple of Time"]:GetDescendants()) do
@@ -10811,15 +11118,16 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             local tbl15, n4, n5, n6, v11, n7
             n7 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n7 == 1 then
                     if _G.AcientOne then
                         n7 = 2
@@ -10888,12 +11196,14 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.TPDoor then
                 if tostring(plr.Data.Race.Value) == "Mink" then
@@ -10912,16 +11222,18 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Complete_Trials and tostring(plr.Data.Race.Value) == "Mink" then
                 notween(workspace.Map.MinkTrial.Ceiling.CFrame * CFrame.new(0, -20, 0))
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 GetSeaBeastTrial = function()
@@ -10947,7 +11259,7 @@ GetSeaBeastTrial = function()
 end
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Complete_Trials and tostring(plr.Data.Race.Value) == "Fishman" and GetSeaBeastTrial() then
                 local position
@@ -10974,34 +11286,38 @@ spawn(function()
                     wait(0.1)
                     Useskills("Gun", "Z")
                     Useskills("Gun", "X")
-                until _G.Complete_Trials == false or not GetSeaBeastTrial()
+                until (_G.Complete_Trials == false or not GetSeaBeastTrial()) or not __vantaAlive()
+                if not __vantaAlive() then return end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Complete_Trials and tostring(plr.Data.Race.Value) == "Cyborg" then
                 _tp(workspace.Map.CyborgTrial.Floor.CFrame * CFrame.new(0, 500, 0))
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Complete_Trials and tostring(plr.Data.Race.Value) == "Skypiea" then
                 notween(workspace.Map.SkyTrial.Model.FinishPart.CFrame)
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         pcall(function()
             if _G.Complete_Trials and (tostring(plr.Data.Race.Value) == "Human" or tostring(plr.Data.Race.Value) == "Ghoul") then
                 local v11 = GetConnectionEnemies({"Ancient Vampire", "Ancient Zombie"})
@@ -11010,20 +11326,22 @@ spawn(function()
                     repeat
                         wait()
                         Attack.Kill(v11, _G.Complete_Trials)
-                    until _G.Complete_Trials == false or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (_G.Complete_Trials == false or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 end
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         pcall(function()
             local v11, v12, v13, v14, v15, v16, n4
             n4 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n4 == 1 then
                     if _G.Defeating then
                         n4 = 2
@@ -11065,8 +11383,10 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 printBeltName = function(arg)
@@ -11076,7 +11396,7 @@ printBeltName = function(arg)
 end
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Dojoo then
             pcall(function()
                 local tbl15 = {{NPC = "Dojo Trainer", Command = "RequestQuest"}}
@@ -11099,7 +11419,8 @@ spawn(function()
                                 Attack.Kill(v13, _G.Dojoo)
                                 response2 = replicated.Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack(tbl15))
                                 v11 = response2
-                            until not response2 or not _G.Dojoo or not Attack.Alive(v13)
+                            until (not response2 or not _G.Dojoo or not Attack.Alive(v13)) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         else
                             _tp(CFrame.new(-16759.58984375, 71.28376770019531, 1595.3399658203125))
                         end
@@ -11117,7 +11438,8 @@ spawn(function()
                             _G.SailBoats = true
                             response2 = replicated.Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack(tbl15))
                             v11 = response2
-                        until not _G.Dojoo or not response2
+                        until (not _G.Dojoo or not response2) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         _G.SeaBeast1 = false
                         _G.TerrorShark = false
@@ -11134,7 +11456,8 @@ spawn(function()
                             _G.SailBoats = true
                             response2 = replicated.Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack(tbl15))
                             v11 = response2
-                        until not _G.Dojoo or not response2
+                        until (not _G.Dojoo or not response2) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         _G.SailBoats = false
                     elseif v12 == "Purple" then
@@ -11145,7 +11468,8 @@ spawn(function()
                             _G.FarmEliteHunt = true
                             response2 = replicated.Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack(tbl15))
                             v11 = response2
-                        until not _G.Dojoo or not response2
+                        until (not _G.Dojoo or not response2) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         _G.FarmEliteHunt = false
                     elseif v12 == "Red" then
@@ -11157,7 +11481,8 @@ spawn(function()
                             _G.FishBoat = true
                             response2 = replicated.Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack(tbl15))
                             v11 = response2
-                        until not _G.Dojoo or not response2
+                        until (not _G.Dojoo or not response2) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         _G.SailBoats = false
                         _G.FishBoat = false
@@ -11185,7 +11510,8 @@ spawn(function()
 
                             response2 = replicated.Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack(tbl15))
                             v11 = response2
-                        until not _G.Dojoo or not response2
+                        until (not _G.Dojoo or not response2) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         _G.Prehis_Find = PrehisUser.Find
                         _G.Prehis_Skills = PrehisUser.Skills
@@ -11201,6 +11527,7 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 checkQuesta = function()
@@ -11272,7 +11599,7 @@ GetQuestDracoLevel = function()
 end
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if _G.FarmBlazeEM then
             pcall(function()
                 local v11, v12, v13, v14 = checkQuesta()
@@ -11283,7 +11610,8 @@ spawn(function()
                             repeat
                                 wait()
                                 DragonMobClear(true, v12, CFrame.new(4620.61572265625, 1002.2954711914062, 399.0868835449219))
-                            until not _G.FarmBlazeEM or not v11 or BackTODoJo()
+                            until (not _G.FarmBlazeEM or not v11 or BackTODoJo()) or not __vantaAlive()
+                            if not __vantaAlive() then return end
                         end
                     elseif v14 == 2 and workspace.Map.Waterfall.IslandModel:FindFirstChild("Meshes/bambootree", true) then
                         local position
@@ -11312,7 +11640,8 @@ spawn(function()
                                 Useskills("Gun", "Z")
                                 Useskills("Gun", "X")
                             end
-                        until not _G.FarmBlazeEM or not v11 or BackTODoJo()
+                        until (not _G.FarmBlazeEM or not v11 or BackTODoJo()) or not __vantaAlive()
+                        if not __vantaAlive() then return end
                     end
                 else
                     _tp(CFrame.new(5813, 1208, 884))
@@ -11321,10 +11650,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.FarmBlazeEM then
             pcall(function()
                 if workspace.EmberTemplate:FindFirstChild("Part") then
@@ -11333,10 +11663,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.UPGDrago then
                 if GetQuestDracoLevel() == false then
@@ -11354,10 +11685,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.DragoV1 and GetM("Dragon Egg") <= 0 then
                 repeat
@@ -11365,7 +11697,8 @@ spawn(function()
                     _G.Prehis_Find = true
                     _G.Prehis_Skills = true
                     _G.Prehis_DE = true
-                until not _G.DragoV1 or GetM("Dragon Egg") >= 1
+                until (not _G.DragoV1 or GetM("Dragon Egg") >= 1) or not __vantaAlive()
+                if not __vantaAlive() then return end
 
                 _G.Prehis_Find = PrehisUser.Find
                 _G.Prehis_Skills = PrehisUser.Skills
@@ -11373,13 +11706,14 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
     local fireFlowers, v11, v12, v13, v14, v15, v16, v17, position, n4
     n4 = 1
 
-    while true do
+    while __vantaAlive() do
         if n4 == 1 then
             if wait(Sec) then
                 n4 = 2
@@ -11459,10 +11793,11 @@ spawn(function()
             return
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.DragoV3 then
                 repeat
@@ -11470,7 +11805,8 @@ spawn(function()
                     _G.DangerSc = "Lv Infinite"
                     _G.SailBoats = true
                     _G.TerrorShark = true
-                until not _G.DragoV3
+                until (not _G.DragoV3) or not __vantaAlive()
+                if not __vantaAlive() then return end
 
                 _G.DangerSc = "Lv 1"
                 _G.SailBoats = false
@@ -11478,10 +11814,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Relic123 then
             pcall(function()
                 if workspace.Map:FindFirstChild("DracoTrial") then
@@ -11491,36 +11828,42 @@ spawn(function()
                     repeat
                         wait()
                         _tp(CFrame.new(-39934.9765625, 10685.359375, 22999.34375))
-                    until not _G.Relic123 or Root.Position == CFrame.new(-39934.9765625, 10685.359375, 22999.34375).Position
+                    until (not _G.Relic123 or Root.Position == CFrame.new(-39934.9765625, 10685.359375, 22999.34375).Position) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     repeat
                         wait()
                         _tp(CFrame.new(-40511.25390625, 9376.4013671875, 23458.37890625))
-                    until not _G.Relic123 or Root.Position == CFrame.new(-40511.25390625, 9376.4013671875, 23458.37890625).Position
+                    until (not _G.Relic123 or Root.Position == CFrame.new(-40511.25390625, 9376.4013671875, 23458.37890625).Position) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     wait(2.5)
 
                     repeat
                         wait()
                         _tp(CFrame.new(-39914.65625, 10685.384765625, 23000.177734375))
-                    until not _G.Relic123 or Root.Position == CFrame.new(-39914.65625, 10685.384765625, 23000.177734375).Position
+                    until (not _G.Relic123 or Root.Position == CFrame.new(-39914.65625, 10685.384765625, 23000.177734375).Position) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     repeat
                         wait()
                         _tp(CFrame.new(-40045.83203125, 9376.3984375, 22791.287109375))
-                    until not _G.Relic123 or Root.Position == CFrame.new(-40045.83203125, 9376.3984375, 22791.287109375).Position
+                    until (not _G.Relic123 or Root.Position == CFrame.new(-40045.83203125, 9376.3984375, 22791.287109375).Position) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     wait(2.5)
 
                     repeat
                         wait()
                         _tp(CFrame.new(-39908.5, 10685.4052734375, 22990.04296875))
-                    until not _G.Relic123 or Root.Position == CFrame.new(-39908.5, 10685.4052734375, 22990.04296875).Position
+                    until (not _G.Relic123 or Root.Position == CFrame.new(-39908.5, 10685.4052734375, 22990.04296875).Position) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     repeat
                         wait()
                         _tp(CFrame.new(-39609.5, 9376.400390625, 23472.94335975))
-                    until not _G.Relic123 or Root.Position == CFrame.new(-39609.5, 9376.400390625, 23472.94335975).Position
+                    until (not _G.Relic123 or Root.Position == CFrame.new(-39609.5, 9376.400390625, 23472.94335975).Position) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     local trialTeleport = workspace.Map.PrehistoricIsland:FindFirstChild("TrialTeleport")
 
@@ -11531,15 +11874,16 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             local tbl15, n4, n5, n6, v11, n7
             n7 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n7 == 1 then
                     if _G.TrainDrago then
                         n7 = 2
@@ -11602,12 +11946,14 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.TpDrago_Prehis then
             local trialTeleport = workspace.Map.PrehistoricIsland:FindFirstChild("TrialTeleport")
 
@@ -11616,10 +11962,11 @@ spawn(function()
             end
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.BuyDrago then
             pcall(function()
                 if (CFrame.new(5814.42724609375, 1208.3267822265625, 884.5785522460938).Position - Root.Position).Magnitude >= 300 then
@@ -11631,10 +11978,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.DT_Uzoth then
             local cframe3 = CFrame.new(5661.89014, 1211.31909, 864.836731, 0.811413169, -1.36805838e-08, -0.584473014, 4.75227395e-08, 1, 4.25682458e-08, 0.584473014, -6.23161966e-08, 0.811413169)
             _tp(cframe3)
@@ -11644,12 +11992,13 @@ spawn(function()
             end
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
     local rfCraft = game:GetService("ReplicatedStorage").Modules.Net["RF/Craft"]
 
-    while task.wait(0.3) do
+    while __vantaAlive() and (task.wait(0.3)) do
         if getgenv().AutoCraftVolcanic then
             pcall(function()
                 rfCraft:InvokeServer("PossibleHardcode", "Volcanic Magnet")
@@ -11658,10 +12007,11 @@ task.spawn(function()
             getgenv().AutoCraftVolcanic = false
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Prehis_Find then
                 local character3 = plr.Character
@@ -11727,10 +12077,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if _G.AutoStartPrehistoric then
             pcall(function()
                 if workspace._WorldOrigin.Locations:FindFirstChild("Prehistoric Island", true) then
@@ -11754,10 +12105,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.3) do
+    while __vantaAlive() and (wait(0.3)) do
         if _G.Prehis_Skills then
             pcall(function()
                 local prehistoricIsland = workspace.Map:FindFirstChild("PrehistoricIsland")
@@ -11791,10 +12143,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Prehis_Skills then
             pcall(function()
                 local v11 = GetConnectionEnemies("Lava Golem")
@@ -11804,21 +12157,23 @@ spawn(function()
                         wait(0.1)
                         Attack.Kill(v11, true)
                         v11.Humanoid:ChangeState(15)
-                    until not _G.Prehis_Skills or not v11.Parent or v11.Humanoid.Health <= 0
+                    until (not _G.Prehis_Skills or not v11.Parent or v11.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.Prehis_Skills then
             pcall(function()
                 local prehistoricIsland, core, volcanoRocks, v11, v12, v13, v14, v15, v16, vfxLayer, at0, glow, n4
                 n4 = 1
 
-                while true do
+                while __vantaAlive() do
                     if n4 == 1 then
                         prehistoricIsland = workspace.Map:FindFirstChild("PrehistoricIsland")
 
@@ -11924,13 +12279,15 @@ spawn(function()
                         return
                     end
                 end
+                if not __vantaAlive() then return end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while true do
+    while __vantaAlive() do
         local wait_ = task.wait
         local v11 = Sec
         local n4 = v11 or 0.1
@@ -11964,10 +12321,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Prehis_DB and workspace:FindFirstChild("DinoBone") then
                 for k, child in pairs(workspace:GetChildren()) do
@@ -11978,10 +12336,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Prehis_DE then
                 local prehistoricIsland = workspace.Map:FindFirstChild("PrehistoricIsland")
@@ -11997,10 +12356,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.ResetPH then
                 local trialTeleport = workspace.Map.PrehistoricIsland:FindFirstChild("TrialTeleport")
@@ -12024,6 +12384,7 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 ListSeaBoat = {
@@ -12048,17 +12409,18 @@ ListSeaZone = {
 }
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         pcall(function()
             if getgenv().AutoPressW and game.Players.LocalPlayer.Character:WaitForChild("Humanoid").Sit == true then
                 game:GetService("VirtualInputManager"):SendKeyEvent(true, "W", false, game)
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         pcall(function()
             for k, child in pairs(game:GetService("Workspace").Boats:GetChildren()) do
                 for k2, descendant in pairs(child:GetDescendants()) do
@@ -12073,10 +12435,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if _G.SailBoats then
             pcall(function()
                 local v11 = CheckBoat()
@@ -12124,7 +12487,8 @@ spawn(function()
                             else
                                 _tp(CFrameSelectedZone * CFrame.new(0, 150, 0))
                             end
-                        until _G.SailBoats == false or CheckShark() and _G.Shark or CheckTerrorShark() and _G.TerrorShark or CheckFishCrew() and _G.MobCrew or CheckPiranha() and _G.Piranha or CheckSeaBeast() and _G.SeaBeast1 or CheckEnemiesBoat() and _G.FishBoat or _G.Leviathan1 and CheckLeviathan() or _G.HCM and CheckHauntedCrew() or _G.PGB and CheckPirateGrandBrigade() or plr.Character:WaitForChild("Humanoid").Sit == false
+                        until (_G.SailBoats == false or CheckShark() and _G.Shark or CheckTerrorShark() and _G.TerrorShark or CheckFishCrew() and _G.MobCrew or CheckPiranha() and _G.Piranha or CheckSeaBeast() and _G.SeaBeast1 or CheckEnemiesBoat() and _G.FishBoat or _G.Leviathan1 and CheckLeviathan() or _G.HCM and CheckHauntedCrew() or _G.PGB and CheckPirateGrandBrigade() or plr.Character:WaitForChild("Humanoid").Sit == false) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         plr.Character.Humanoid.Sit = false
                     end
@@ -12132,10 +12496,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             for k, child in pairs(workspace.Boats:GetChildren()) do
                 for k2, descendant in pairs(workspace.Boats[child.Name]:GetDescendants()) do
@@ -12150,10 +12515,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         pcall(function()
             local tbl15, v11, v12, v13, v14, v15, v16, n4, tbl16, v17, v18, v19, v20, v21, v22, tbl17, v23, v24, v25, v26
             local v27, v28, tbl18, v29, v30, v31, v32, v33, v34, tbl19, v35, v36, v37, v38, v39, v40, v41, v42, v43, v44
@@ -12161,7 +12527,7 @@ spawn(function()
             local v60, v61, v62, v63, v64, n9
             n9 = 1
 
-            while true do
+            while __vantaAlive() do
                 if n9 <= 33 then
                     if n9 <= 16 then
                         if n9 == 1 then
@@ -12702,12 +13068,14 @@ spawn(function()
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if _G.AutofindKitIs then
             pcall(function()
                 if workspace._WorldOrigin.Locations:FindFirstChild("Kitsune Island", true) then
@@ -12730,7 +13098,8 @@ spawn(function()
                                 else
                                     _tp(CFrame.new(-10000000, 150, 37016.25))
                                 end
-                            until not _G.AutofindKitIs or (cframe3.Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10 or workspace._WorldOrigin.Locations:FindFirstChild("Kitsune Island") or plr.Character.Humanoid.Sit == false
+                            until (not _G.AutofindKitIs or (cframe3.Position - plr.Character.HumanoidRootPart.Position).Magnitude <= 10 or workspace._WorldOrigin.Locations:FindFirstChild("Kitsune Island") or plr.Character.Humanoid.Sit == false) or not __vantaAlive()
+                            if not __vantaAlive() then return end
 
                             plr.Character.Humanoid.Sit = false
                         end
@@ -12746,16 +13115,17 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.tweenShrine then
             pcall(function()
                 local kitsuneIsland, kitsuneIsland2, shrineActive, v11, descendants, v12, v13, v14, v15, n4
                 n4 = 1
 
-                while true do
+                while __vantaAlive() do
                     if n4 == 1 then
                         kitsuneIsland = workspace.Map:FindFirstChild("KitsuneIsland")
                         kitsuneIsland2 = kitsuneIsland
@@ -12816,13 +13186,15 @@ spawn(function()
                         return
                     end
                 end
+                if not __vantaAlive() then return end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.Collect_Ember then
             pcall(function()
                 if not workspace:WaitForChild("AttachedAzureEmber") and not workspace:WaitForChild("EmberTemplate") then
@@ -12834,10 +13206,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.Trade_Ember then
             pcall(function()
                 if workspace._WorldOrigin.Locations:FindFirstChild("Kitsune Island", true) then
@@ -12846,10 +13219,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.1) do
+    while __vantaAlive() and (wait(0.1)) do
         if _G.FrozenTP then
             pcall(function()
                 if workspace.Map:FindFirstChild("LeviathanGate") then
@@ -12859,10 +13233,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         if _G.SailBoat_Hydra then
             pcall(function()
                 local v11 = CheckBoat()
@@ -12881,7 +13256,8 @@ spawn(function()
                                 else
                                     _tp(CFrame.new(5433, 150, 290))
                                 end
-                            until _G.SailBoat_Hydra == false or plr.Character:WaitForChild("Humanoid").Sit == false
+                            until (_G.SailBoat_Hydra == false or plr.Character:WaitForChild("Humanoid").Sit == false) or not __vantaAlive()
+                            if not __vantaAlive() then return end
 
                             plr.Character.Humanoid.Sit = false
                         end
@@ -12897,6 +13273,7 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 isnil = function(arg)
@@ -12915,7 +13292,8 @@ formatNumber = function(arg)
     repeat
         str2, v11 = str:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
         str = str2
-    until v11 == 0
+    until (v11 == 0) or not __vantaAlive()
+    if not __vantaAlive() then return end
 
     return str2
 end
@@ -12972,7 +13350,7 @@ getFruitStock = function()
 end
 
 spawn(function()
-    while wait(5) do
+    while __vantaAlive() and (wait(5)) do
         pcall(function()
             if not _G.Random_Auto then
                 return
@@ -13033,30 +13411,33 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.DropFruit then
             pcall(function()
                 DropFruits()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.StoreF then
             pcall(function()
                 UpdStFruit()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.TwFruits then
             pcall(function()
                 local v11 = GetNearestFruit()
@@ -13067,31 +13448,34 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.InstanceF then
             pcall(function()
                 collectFruits(_G.InstanceF)
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
     pcall(function()
-        while wait() do
+        while __vantaAlive() and (wait()) do
             if getgenv().AutoBuyFruitSniper then
                 game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetFruits", false)
                 game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("PurchaseRawFruit", getgenv().SelectFruit)
             end
         end
+        if not __vantaAlive() then return end
     end)
 end)
 
 spawn(function()
-    while wait() do
+    while __vantaAlive() and (wait()) do
         pcall(function()
             if getgenv().AutoGetFruit then
                 for i, v11 in ipairs({
@@ -13118,10 +13502,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(1) do
+    while __vantaAlive() and (task.wait(1)) do
         if _G.AutoChipBeli then
             pcall(function()
                 if not GetBP("Special Microchip") then
@@ -13130,10 +13515,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(1) do
+    while __vantaAlive() and (task.wait(1)) do
         if _G.AutoChipFruit then
             pcall(function()
                 if not GetBP("Special Microchip") then
@@ -13155,6 +13541,7 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 IsRaidActive = function()
@@ -13172,7 +13559,7 @@ IsRaidActive = function()
 end
 
 task.spawn(function()
-    while VantaCoreOwned() do
+    while __vantaAlive() and (VantaCoreOwned()) do
         task.wait(1)
         if _G.AutoSelectDungeon then
             pcall(function()
@@ -13183,13 +13570,14 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 
 task.spawn(function()
     local n4 = 0
 
-    while task.wait(0.5) do
+    while __vantaAlive() and (task.wait(0.5)) do
         if _G.Auto_StartRaid then
             pcall(function()
                 if IsRaidActive() or tick() - n4 < 25 then
@@ -13235,6 +13623,7 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
@@ -13262,7 +13651,7 @@ spawn(function()
         return v11
     end
 
-    while task.wait(0.3) do
+    while __vantaAlive() and (task.wait(0.3)) do
         if _G.Raiding then
             pcall(function()
                 if not IsRaidActive() then
@@ -13348,7 +13737,8 @@ spawn(function()
                         repeat
                             task.wait()
                             Attack.Kill(child, _G.Raiding)
-                        until not _G.Raiding or not child.Parent or humanoid2.Health <= 0 or not IsRaidActive() or n6 < tick()
+                        until (not _G.Raiding or not child.Parent or humanoid2.Health <= 0 or not IsRaidActive() or n6 < tick()) or not __vantaAlive()
+                        if not __vantaAlive() then return end
 
                         if not _G.Raiding or not IsRaidActive() then
                             return
@@ -13383,10 +13773,11 @@ spawn(function()
             position = nil
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if _G.TpPly and _G.PlayersList then
             pcall(function()
                 local v11 = game:GetService("Players"):FindFirstChild(_G.PlayersList)
@@ -13397,10 +13788,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(0.1) do
+    while __vantaAlive() and (task.wait(0.1)) do
         if SpectatePlys and _G.PlayersList then
             pcall(function()
                 local v11 = game:GetService("Players"):FindFirstChild(_G.PlayersList)
@@ -13411,6 +13803,7 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 ListServers = function(arg)
@@ -13555,10 +13948,11 @@ AttackNoCoolDown = function()
     end
     local localScript = playerScripts:FindFirstChildOfClass("LocalScript")
 
-    while not localScript do
+    while __vantaAlive() and (not localScript) do
         playerScripts.ChildAdded:Wait()
         localScript = playerScripts:FindFirstChildOfClass("LocalScript")
     end
+    if not __vantaAlive() then return end
 
     local sendHitsToServer = nil
 
@@ -13633,6 +14027,7 @@ end
 
 task.spawn(function()
     RunSer.Heartbeat:Connect(function()
+        if not __vantaAlive() then return end
         pcall(function()
             if not _G.Seriality then
                 return
@@ -13781,6 +14176,7 @@ InitializeHitRegistration = function()
                 end
             end
             folder.ChildAdded:Connect(function(child)
+                if not __vantaAlive() then return end
                 if child:IsA("RemoteEvent") and child:GetAttribute("Id") then
                     v16 = child
                     attribute = child:GetAttribute("Id")
@@ -13985,7 +14381,7 @@ StartMainLoops = function()
     -- Background seed refresh. Never blocks the hit loop; the last good token
     -- keeps being used while a refresh is in flight.
     task.spawn(function()
-        while VantaCoreOwned() do
+        while __vantaAlive() and (VantaCoreOwned()) do
             local state = fastAttack
             local now = os.clock()
             if now >= state.seedRetryAt and (state.seedValue == nil or now - state.seedAt >= FAST_SEED_REFRESH_SECONDS) then
@@ -14022,6 +14418,7 @@ StartMainLoops = function()
             end
             task.wait(0.05)
         end
+        if not __vantaAlive() then return end
     end)
 
     task.spawn(function()
@@ -14031,7 +14428,7 @@ StartMainLoops = function()
         local lastPosAt = 0
         local holdUntil = 0
         local lastBurstAt = 0
-        while true do
+        while __vantaAlive() do
             task.wait()
             if not VantaCoreOwned() then
                 break
@@ -14156,6 +14553,7 @@ StartMainLoops = function()
                 end
             end
         end
+        if not __vantaAlive() then return end
     end)
 end
 
@@ -14163,7 +14561,7 @@ StartMainLoops()
 
 -- Vanta: Quantum Onyx parity helpers (Auto Use Skills, gun fast attack, walk speed).
 task.spawn(function()
-    while task.wait(0.35) do
+    while __vantaAlive() and (task.wait(0.35)) do
         if not VantaCoreOwned() then
             break
         end
@@ -14199,10 +14597,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(0.06) do
+    while __vantaAlive() and (task.wait(0.06)) do
         if not VantaCoreOwned() then
             break
         end
@@ -14243,6 +14642,7 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
@@ -14276,6 +14676,7 @@ task.spawn(function()
         vantaWalkHumanoid = humanoid
         if humanoid then
             vantaWalkConn = humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+                if not __vantaAlive() then return end
                 local target = getgenv().VantaWalkSpeed
                 if target and target ~= 16 and humanoid.Parent and humanoid.WalkSpeed ~= target then
                     pcall(function()
@@ -14286,16 +14687,18 @@ task.spawn(function()
         end
     end
     RunService2.Stepped:Connect(function()
+        if not __vantaAlive() then return end
         if VantaCoreOwned() then
             vantaApplyWalk()
         end
     end)
     RunService2.Heartbeat:Connect(function()
+        if not __vantaAlive() then return end
         if VantaCoreOwned() then
             vantaApplyWalk()
         end
     end)
-    while task.wait(0.25) do
+    while __vantaAlive() and (task.wait(0.25)) do
         if not VantaCoreOwned() then
             if vantaWalkConn then
                 pcall(function()
@@ -14313,10 +14716,11 @@ task.spawn(function()
             vantaApplyWalk()
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait(Sec) do
+    while __vantaAlive() and (task.wait(Sec)) do
         if not VantaCoreOwned() then
             break
         end
@@ -14351,7 +14755,8 @@ task.spawn(function()
 
                     repeat
                         task.wait(0.5)
-                    until not _G.Level or IsInSubmergedIsland() or tick() - now > 10
+                    until (not _G.Level or IsInSubmergedIsland() or tick() - now > 10) or not __vantaAlive()
+                    if not __vantaAlive() then return end
 
                     return
                 end
@@ -14419,7 +14824,8 @@ task.spawn(function()
                                     end
                                     _tp(humanoidRootPart3.CFrame * CFrame.new(0, VantaFarmHeight(), 0))
                                     Attack.Kill(child, _G.Level)
-                                until not GuiShown("Quest") or not _G.Level or not child.Parent or not Attack.Alive(child)
+                                until (not GuiShown("Quest") or not _G.Level or not child.Parent or not Attack.Alive(child)) or not __vantaAlive()
+                                if not __vantaAlive() then return end
 
                                 break
                             end
@@ -14491,13 +14897,14 @@ task.spawn(function()
             alreadyTeleported = false
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 localPlayer2 = game:GetService("Players").LocalPlayer
 local ReplicatedStorage4 = game:GetService("ReplicatedStorage")
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.Auto_Awakener then
                 ReplicatedStorage4.Remotes.CommF_:InvokeServer("Awakener", "Check")
@@ -14505,30 +14912,33 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(1) do
+    while __vantaAlive() and (task.wait(1)) do
         if getgenv().AutoBuyMicrochipLaw then
             pcall(function()
                 game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("BlackbeardReward", "Microchip", "2")
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(1) do
+    while __vantaAlive() and (task.wait(1)) do
         if getgenv().AutoStartLawRaids then
             pcall(function()
                 fireclickdetector(workspace.Map.CircleIsland.RaidSummon.Button.Main.ClickDetector)
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.AutoLawKak then
             pcall(function()
                 local Order = GetConnectionEnemies("Order")
@@ -14537,13 +14947,15 @@ spawn(function()
                     repeat
                         task.wait()
                         Attack.Kill(Order, _G.AutoLawKak)
-                    until _G.AutoLawKak == false or not Order.Parent or Order.Humanoid.Health <= 0
+                    until (_G.AutoLawKak == false or not Order.Parent or Order.Humanoid.Health <= 0) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 else
                     _tp(CFrame.new(-6217.2021484375, 28.047645568848, -5053.1357421875))
                 end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 local localPlayer4 = game.Players.LocalPlayer
@@ -14555,13 +14967,13 @@ GetHRP = function()
 end
 
 spawn(function()
-    while task.wait(0.15) do
+    while __vantaAlive() and (task.wait(0.15)) do
         if _G.AutoFarmDungeon then
             pcall(function()
                 local character3, humanoidRootPart2, humanoid, v17, v18, v19, v20, v21, v22, humanoid2, humanoidRootPart3, n4
                 n4 = 1
 
-                while true do
+                while __vantaAlive() do
                     if n4 == 1 then
                         character3 = game.Players.LocalPlayer.Character
                         humanoidRootPart2 = character3
@@ -14635,9 +15047,11 @@ spawn(function()
                         return
                     end
                 end
+                if not __vantaAlive() then return end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 GetCurrentFloor = function()
@@ -14655,7 +15069,7 @@ GetCurrentFloor = function()
 end
 
 task.spawn(function()
-    while task.wait(0.3) do
+    while __vantaAlive() and (task.wait(0.3)) do
         if _G.TPFloor1 then
             if not tp1Done then
                 local v17 = GetCurrentFloor()
@@ -14670,13 +15084,14 @@ task.spawn(function()
             tp1Done = false
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
     local v17, v18, v19, v20, v21, v22, v23, entranceTeleporter, exitTeleporter, n4
     n4 = 1
 
-    while true do
+    while __vantaAlive() do
         if n4 == 1 then
             n4 = 2
         elseif n4 == 2 then
@@ -14738,6 +15153,7 @@ task.spawn(function()
             return
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 GetHighestFloor = function()
@@ -14755,7 +15171,7 @@ GetHighestFloor = function()
 end
 
 task.spawn(function()
-    while task.wait(0.3) do
+    while __vantaAlive() and (task.wait(0.3)) do
         if _G.TPFloor3 then
             if not tp3Done then
                 local v17 = GetHighestFloor()
@@ -14769,6 +15185,7 @@ task.spawn(function()
             tp3Done = false
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 GetNearestExit = function()
@@ -14796,7 +15213,7 @@ GetNearestExit = function()
 end
 
 task.spawn(function()
-    while task.wait(0.3) do
+    while __vantaAlive() and (task.wait(0.3)) do
         if _G.TPFloor4 then
             if not tp4Done then
                 local v17 = GetNearestExit()
@@ -14810,10 +15227,11 @@ task.spawn(function()
             tp4Done = false
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while VantaCoreOwned() and wait() do
+    while __vantaAlive() and (VantaCoreOwned() and wait()) do
         pcall(function()
             if _G.AimMethod and ABmethod == "Aim Player" then
                 local v17 = Players2:FindFirstChild(_G.PlayersList or getgenv().PlayersList)
@@ -14824,10 +15242,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while VantaCoreOwned() and wait() do
+    while __vantaAlive() and (VantaCoreOwned() and wait()) do
         pcall(function()
             if _G.AimMethod and ABmethod == "Nearest Aim" then
                 local huge = math.huge
@@ -14850,10 +15269,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while VantaCoreOwned() and task.wait() do
+    while __vantaAlive() and (VantaCoreOwned() and task.wait()) do
         pcall(function()
             if _G.AimCam then
                 local currentCamera = workspace.CurrentCamera
@@ -14887,10 +15307,11 @@ task.spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(1) do
+    while __vantaAlive() and (task.wait(1)) do
         if _G.AutoReceivePlayerQuest then
             pcall(function()
                 if not GuiShown("Quest") then
@@ -14899,18 +15320,19 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
     local n4 = 0
 
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if _G.AutoPlayerHunter then
             pcall(function()
                 local main, v17, v18, v19, v20, v21, v22, flag7, flag8, humanoidRootPart2, humanoid, n5
                 n5 = 1
 
-                while true do
+                while __vantaAlive() do
                     if n5 == 1 then
                         main = game.Players.LocalPlayer.PlayerGui.Main
 
@@ -15028,13 +15450,15 @@ spawn(function()
                         return
                     end
                 end
+                if not __vantaAlive() then return end
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(0.5) do
+    while __vantaAlive() and (task.wait(0.5)) do
         if _G.AutoPvP then
             local playerGui = game.Players.LocalPlayer.PlayerGui
 
@@ -15045,10 +15469,11 @@ spawn(function()
             end
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait(0.1) do
+    while __vantaAlive() and (task.wait(0.1)) do
         if _G.SafeMode then
             local character3 = game.Players.LocalPlayer.Character
             local humanoidRootPart2 = character3 and character3:FindFirstChild("HumanoidRootPart")
@@ -15059,6 +15484,7 @@ spawn(function()
             end
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 local Players3 = game:GetService("Players")
@@ -15104,6 +15530,7 @@ updateControlsFromJoystick = function()
 end
 
 UserInputService2.InputBegan:Connect(function(input, gameProcessed)
+    if not __vantaAlive() then return end
     if not gameProcessed and flag7 then
         if input.KeyCode == Enum.KeyCode.W then
             tbl17.f = 1
@@ -15118,6 +15545,7 @@ UserInputService2.InputBegan:Connect(function(input, gameProcessed)
 end)
 
 UserInputService2.InputEnded:Connect(function(input, gameProcessed)
+    if not __vantaAlive() then return end
     if flag7 then
         if input.KeyCode == Enum.KeyCode.W and tbl17.f == 1 then
             tbl17.f = 0
@@ -15135,6 +15563,7 @@ setupMobileControls = function()
     local connection2 = nil
 
     connection2 = RunService3.Heartbeat:Connect(function()
+        if not __vantaAlive() then return end
         if flag7 then
             updateControlsFromJoystick()
         elseif connection2 then
@@ -15171,6 +15600,7 @@ toggleFly = function(arg)
         end
 
         localPlayer5.Character.DescendantAdded:Connect(function(descendant)
+            if not __vantaAlive() then return end
             if flag7 and descendant:IsA("BasePart") then
                 descendant.CanCollide = false
                 descendant.Massless = true
@@ -15191,6 +15621,7 @@ toggleFly = function(arg)
         setupMobileControls()
 
         connection = RunService3.Heartbeat:Connect(function()
+            if not __vantaAlive() then return end
             if not flag7 or not localPlayer5.Character then
                 return
             end
@@ -15246,6 +15677,15 @@ end
 
 _G.toggleFly = toggleFly
 
+if type(__voidwareBoot) == "table" then
+    __voidwareBoot.Cleanups = type(__voidwareBoot.Cleanups) == "table" and __voidwareBoot.Cleanups or {}
+    table.insert(__voidwareBoot.Cleanups, function()
+        if type(toggleFly) == "function" then
+            pcall(toggleFly, false)
+        end
+    end)
+end
+
 updateFlySpeed = function(arg)
     n4 = arg
 end
@@ -15273,7 +15713,7 @@ task.spawn(function()
         end
     end
 
-    while VantaCoreOwned() do
+    while __vantaAlive() and (VantaCoreOwned()) do
         task.wait(0.1)
         if getgenv().DodgeNoCD then
             pcall(function()
@@ -15301,10 +15741,11 @@ task.spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(0.2) do
+    while __vantaAlive() and (wait(0.2)) do
         pcall(function()
             if InfAblities then
                 if not localPlayer4.Character.HumanoidRootPart:FindFirstChild("Agility") then
@@ -15321,10 +15762,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.AcceptAlly then
             pcall(function()
                 for k, child in pairs(ply:GetChildren()) do
@@ -15335,10 +15777,11 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         if _G.TPNpc then
             pcall(function()
                 for k, child in pairs(ReplicatedStorage4.NPCs:GetChildren()) do
@@ -15349,12 +15792,13 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 local ReplicatedStorage5 = game:GetService("ReplicatedStorage")
 
 spawn(function()
-    while wait(Sec) do
+    while __vantaAlive() and (wait(Sec)) do
         pcall(function()
             if _G.PortalUnLock then
                 if Attack.Pos(CstlePos_Miti, 8) then
@@ -15369,10 +15813,11 @@ spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if _G.daylightN then
             if _G.SelectDN == "Day" then
                 Lighting.ClockTime = 12
@@ -15381,10 +15826,11 @@ task.spawn(function()
             end
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 spawn(function()
-    while task.wait() do
+    while __vantaAlive() and (task.wait()) do
         if _G.WalkWater then
             pcall(function()
                 if localPlayer4.Character and localPlayer4.Character:FindFirstChild("LeftFoot") then
@@ -15397,6 +15843,7 @@ spawn(function()
                     local tween = TW:Create(clone, TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), tbl18)
 
                     tween.Completed:Connect(function()
+                        if not __vantaAlive() then return end
                         clone:Destroy()
                     end)
 
@@ -15405,6 +15852,7 @@ spawn(function()
             end)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 local v17 = Number
@@ -16173,7 +16621,7 @@ halloween.DoorStep = function(arg)
     local n7, n8
     n8 = 1
 
-    while true do
+    while __vantaAlive() do
         if n8 <= 25 then
             if n8 == 1 then
                 n6 = 201991885
@@ -16478,6 +16926,7 @@ halloween.DoorStep = function(arg)
             return
         end
     end
+    if not __vantaAlive() then return end
 end
 
 halloween.PumpkinStep = function(arg)
@@ -16517,7 +16966,7 @@ halloween.SummonStep = function(arg)
     local v25, response, worldOrigin, locations, eventIslands, v26, str, v27, v28, kingdomOfRose, v29, v30, n11
     n11 = 1
 
-    while true do
+    while __vantaAlive() do
         if n11 <= 24 then
             if n11 == 1 then
                 n6 = 1068130551
@@ -16805,6 +17254,7 @@ halloween.SummonStep = function(arg)
             return true
         end
     end
+    if not __vantaAlive() then return end
 end
 
 halloween.Dialogue = function(arg)
@@ -17067,6 +17517,7 @@ end
 
 if halloweenEvent then
     table.insert(halloween.Connections, halloweenEvent.OnClientEvent:Connect(function(arg, door, arg2, arg3)
+        if not __vantaAlive() then return end
         if arg == "DapperJackCard" and (halloween.Enabled.Bosses or halloween.Enabled.Summon) then
             halloween.BossRewardAt = os.clock() + 2
         end
@@ -17364,7 +17815,7 @@ halloween.Step = function(arg)
 end
 
 task.spawn(function()
-    while halloween.Live and task.wait(0.25) do
+    while __vantaAlive() and (halloween.Live and task.wait(0.25)) do
         local ok2, result2 = pcall(halloween.Step, halloween)
 
         if not ok2 then
@@ -17375,6 +17826,7 @@ task.spawn(function()
             task.wait(2)
         end
     end
+    if not __vantaAlive() then return end
 end)
 
 local tbl18 = {
@@ -17687,7 +18139,7 @@ local tbl18 = {
             local n10 = 1
             local n11 = 0
 
-            while n8 > 0 and n9 > 0 do
+            while __vantaAlive() and (n8 > 0 and n9 > 0) do
                 local n12 = n8 % 16
                 local n13 = n9 % 16
                 n11 = n11 + tbl19[n12][n13] * n10
@@ -17695,6 +18147,7 @@ local tbl18 = {
                 n9 = (n9 - n13) / 16
                 n10 = n10 * 16
             end
+            if not __vantaAlive() then return end
 
             return n11 + n8 * n10 + n9 * n10
         end
@@ -17706,8 +18159,9 @@ local tbl18 = {
 
             n7 = 0
 
-            while true do
+            while __vantaAlive() do
             end
+            if not __vantaAlive() then return end
         end
 
         local function fn4(...)
@@ -17772,7 +18226,7 @@ local tbl18 = {
         local tbl21 = {}
         local flag11 = false
 
-        while true do
+        while __vantaAlive() do
             local v26, v27 = v21(tbl18, v18)
             if v26 == nil then
                 break
@@ -17785,6 +18239,7 @@ local tbl18 = {
                 v25 = tbl21
             end
         end
+        if not __vantaAlive() then return end
 
         if not flag11 or v25 ~= tbl21 then
             return fn3()
@@ -18145,7 +18600,7 @@ local tbl18 = {
             local n10 = 1
             local n11 = 0
 
-            while n8 > 0 and n9 > 0 do
+            while __vantaAlive() and (n8 > 0 and n9 > 0) do
                 local n12 = n8 % 16
                 local n13 = n9 % 16
                 n11 = n11 + tbl19[n12][n13] * n10
@@ -18153,6 +18608,7 @@ local tbl18 = {
                 n9 = (n9 - n13) / 16
                 n10 = n10 * 16
             end
+            if not __vantaAlive() then return end
 
             return n11 + n8 * n10 + n9 * n10
         end
@@ -18164,8 +18620,9 @@ local tbl18 = {
 
             n7 = 0
 
-            while true do
+            while __vantaAlive() do
             end
+            if not __vantaAlive() then return end
         end
 
         local function fn4(...)
@@ -18230,7 +18687,7 @@ local tbl18 = {
         local tbl21 = {}
         local flag11 = false
 
-        while true do
+        while __vantaAlive() do
             local v26, v27 = v21(tbl18, v18)
             if v26 == nil then
                 break
@@ -18243,6 +18700,7 @@ local tbl18 = {
                 v25 = tbl21
             end
         end
+        if not __vantaAlive() then return end
 
         if not flag11 or v25 ~= tbl21 then
             return fn3()
@@ -18603,7 +19061,7 @@ local tbl18 = {
             local n10 = 1
             local n11 = 0
 
-            while n8 > 0 and n9 > 0 do
+            while __vantaAlive() and (n8 > 0 and n9 > 0) do
                 local n12 = n8 % 16
                 local n13 = n9 % 16
                 n11 = n11 + tbl19[n12][n13] * n10
@@ -18611,6 +19069,7 @@ local tbl18 = {
                 n9 = (n9 - n13) / 16
                 n10 = n10 * 16
             end
+            if not __vantaAlive() then return end
 
             return n11 + n8 * n10 + n9 * n10
         end
@@ -18622,8 +19081,9 @@ local tbl18 = {
 
             n7 = 0
 
-            while true do
+            while __vantaAlive() do
             end
+            if not __vantaAlive() then return end
         end
 
         local function fn4(...)
@@ -18688,7 +19148,7 @@ local tbl18 = {
         local tbl21 = {}
         local flag11 = false
 
-        while true do
+        while __vantaAlive() do
             local v26, v27 = v21(tbl18, v18)
             if v26 == nil then
                 break
@@ -18701,6 +19161,7 @@ local tbl18 = {
                 v25 = tbl21
             end
         end
+        if not __vantaAlive() then return end
 
         if not flag11 or v25 ~= tbl21 then
             return fn3()
@@ -19167,10 +19628,11 @@ function ServerReporter:Start()
 	if self.Thread then return end
 	self.Thread = task.spawn(function()
 		task.wait(math.random() * 5)
-		while self.Thread do
+		while __vantaAlive() and (self.Thread) do
 			pcall(self.Step, self)
 			task.wait(self.Interval)
 		end
+		if not __vantaAlive() then return end
 	end)
 end
 
@@ -19307,6 +19769,7 @@ function ServerReporter:JoinServerList(servers, label)
 				task.spawn(thread)
 			end
 			local conn = TeleportService.TeleportInitFailed:Connect(function(player)
+			    if not __vantaAlive() then return end
 				if player == Players.LocalPlayer then failed = true resume() end
 			end)
 			task.spawn(function()
@@ -19662,9 +20125,10 @@ if ok2 and type(result2) == "table" then
                     return false
                 end
 
-                while n6 - workspace.DistributedGameTime < -300 do
+                while __vantaAlive() and (n6 - workspace.DistributedGameTime < -300) do
                     n6 = n6 + 5400
                 end
+                if not __vantaAlive() then return end
 
                 local n7 = n6 - workspace.DistributedGameTime
                 local str = n7 > 0 and n7 <= 180 and "Starts in " .. math.ceil(n7 / 60) .. "m"
@@ -19879,6 +20343,7 @@ if ok2 and type(result2) == "table" then
 
             if rbxGeneral then
                 rbxGeneral.MessageReceived:Connect(function(arg)
+                    if not __vantaAlive() then return end
                     if arg.TextSource == nil then
                         fn9(arg.Text)
                     end
@@ -19893,6 +20358,7 @@ if ok2 and type(result2) == "table" then
 
             if notificationStack then
                 notificationStack.DescendantAdded:Connect(function(descendant)
+                    if not __vantaAlive() then return end
                     if descendant:IsA("TextLabel") then
                         task.defer(function()
                             fn9(descendant.Text)
@@ -20069,6 +20535,9 @@ if ok2 and type(result2) == "table" then
     end
 
     task.delay(8, function()
+        if not __vantaAlive() then
+            return
+        end
         local serverBrowser = ReplicatedStorage7:FindFirstChild("__ServerBrowser")
         if not serverBrowser or Core.ServerRegion then
             return
@@ -20100,7 +20569,7 @@ if ok2 and type(result2) == "table" then
     v19.Thread = task.spawn(function()
         task.wait(math.random() * 5)
 
-        while Core.ServerReporter == v19 do
+        while __vantaAlive() and (Core.ServerReporter == v19) do
             local setEnabled = v19.SetEnabled
             local flag8 = getgenv().ShareServerEvents == true
             setEnabled(v19, flag8)
@@ -20110,6 +20579,7 @@ if ok2 and type(result2) == "table" then
             pcall(v19.Step, v19)
             task.wait(15)
         end
+        if not __vantaAlive() then return end
     end)
 
     Core.ServerReporter = v19

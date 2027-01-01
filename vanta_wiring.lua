@@ -1,5 +1,22 @@
 -- Recovered Luau source by ZeroVector
 local v, tbl
+-- VOIDWARE: unload support. __vantaAlive() is a per-load closure capturing this
+-- boot's __VOIDWARE table + getgenv(), so stale wiring instances from a hot
+-- reload stay inert even if bare globals are shared. Declared as the single
+-- local below to stay under Luau's 200-local register limit on the main chunk.
+local __vantaAlive = (function(__boot, __genv)
+    return function()
+        if __genv then
+            if __genv.VantaUnloaded == true then
+                return false
+            end
+            if __boot ~= nil and __genv.__VOIDWARE ~= __boot then
+                return false
+            end
+        end
+        return true
+    end
+end)((type(getgenv) == "function" and getgenv().__VOIDWARE) or nil, (type(getgenv) == "function" and getgenv()) or nil)
 
 do
     -- Vanta's game:HttpGet caches by exact URL, so a reload would reuse the
@@ -45,6 +62,128 @@ do
         Misc = v:MakeTab({Title = "Miscellaneous", Icon = "rbxassetid://10709783577"}),
     }
 
+    __vantaUnload = (function(boot, genv, window)
+        local done = false
+        return function()
+            if done then
+                return
+            end
+            done = true
+
+            genv.VantaUnloaded = true
+            if type(boot) == "table" then
+                boot.Unloaded = true
+            end
+            genv.VantaCoreToken = {}
+
+            genv.VantaWalkSpeed = 16
+            genv.NoClip = false
+            genv.NoClipShip = false
+            genv.VantaBringMobs = false
+            genv._B = false
+            genv.HopServerAdmin = false
+            genv.OnFarm = false
+            genv.Seriality = false
+            _B = false
+            _G.Seriality = false
+            _G._B = false
+            _G.NoClip = false
+            _G.RTXMode = false
+            _G.FastAttackGun = false
+            bright = false
+
+            if type(boot) == "table" and type(boot.Cleanups) == "table" then
+                for _, fn in ipairs(boot.Cleanups) do
+                    pcall(fn)
+                end
+                boot.Cleanups = {}
+            end
+
+            pcall(function()
+                local char = game:GetService("Players").LocalPlayer.Character
+                if char then
+                    local hum = char:FindFirstChildOfClass("Humanoid")
+                    if hum then
+                        hum.WalkSpeed = 16
+                        hum.PlatformStand = false
+                    end
+                    local clip = char:FindFirstChild("BodyClip")
+                    if clip then
+                        clip:Destroy()
+                    end
+                    local hl = char:FindFirstChild("highlight")
+                    if hl then
+                        hl:Destroy()
+                    end
+                    local hrp = char:FindFirstChild("HumanoidRootPart")
+                    local rtLight = hrp and hrp:FindFirstChild("VantaRTXLight")
+                    if rtLight then
+                        rtLight:Destroy()
+                    end
+                end
+            end)
+
+            pcall(function()
+                local lighting = game:GetService("Lighting")
+                local fx = lighting:FindFirstChild("VantaRTXColor")
+                if fx then
+                    fx:Destroy()
+                end
+                local old = _G.__VantaRTXOld
+                if old then
+                    lighting.Ambient = old.Ambient
+                    lighting.Brightness = old.Brightness
+                    lighting.ColorShift_Top = old.ColorShift_Top
+                    lighting.FogEnd = old.FogEnd
+                    _G.__VantaRTXOld = nil
+                end
+                lighting.Ambient = Color3.new(0, 0, 0)
+                lighting.ColorShift_Bottom = Color3.new(0, 0, 0)
+                lighting.ColorShift_Top = Color3.new(0, 0, 0)
+            end)
+
+            pcall(function()
+                for _, d in ipairs(workspace:GetDescendants()) do
+                    local n = d.Name
+                    if string.sub(n, 1, 7) == "NameEsp"
+                        or n == "MirageEsp"
+                        or n == "ChestEspAttachment"
+                        or string.sub(n, 1, 12) == "BerryEspPart_"
+                    then
+                        d:Destroy()
+                    end
+                end
+                for _, n in ipairs({"Adv", "Gay", "Lgd"}) do
+                    local obj = workspace:FindFirstChild(n)
+                    if obj then
+                        obj:Destroy()
+                    end
+                end
+            end)
+
+            pcall(function()
+                window:Destroy()
+            end)
+
+            if genv.VantaHitStats ~= nil then
+                genv.VantaHitStats = nil
+            end
+            if type(genv.__VOIDWARE_UI) == "table" and genv.__VOIDWARE_UI.Facade == window then
+                genv.__VOIDWARE_UI = nil
+            end
+            if boot ~= nil and genv.__VOIDWARE == boot then
+                genv.__VOIDWARE = nil
+            end
+            pcall(function()
+                print("[VOIDWARE] Unloaded")
+            end)
+        end
+    end)((type(getgenv) == "function" and getgenv().__VOIDWARE) or nil, (type(getgenv) == "function" and getgenv()) or {}, v)
+    v.Unload = __vantaUnload
+    if type(getgenv) == "function" and type(getgenv().__VOIDWARE) == "table" then
+        getgenv().__VOIDWARE.Unload = __vantaUnload
+    end
+
     tbl.Info:AddSection("Status Server")
 
     tbl.Info:AddButton({
@@ -61,6 +200,14 @@ do
         end,
     })
 
+    tbl.Info:AddButton({
+        Name = "Unload",
+        Description = "Stops all VOIDWARE loops, restores hooks and closes the UI",
+        Callback = function()
+            task.defer(v.Unload)
+        end,
+    })
+
     local v2 = tbl.Info:AddParagraph("Game Time", "")
 
     UpdateGameTime = function()
@@ -72,10 +219,11 @@ do
     end
 
     spawn(function()
-        while true do
+        while __vantaAlive() do
             UpdateGameTime()
             wait(1)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v3 = tbl.Info:AddParagraph("Mirage Island", "Status: ")
@@ -83,7 +231,7 @@ do
 
     spawn(function()
         pcall(function()
-            while true do
+            while __vantaAlive() do
                 wait(1)
                 local flag = game.Workspace._WorldOrigin.Locations:FindFirstChild("Mirage Island") ~= nil
                 local status = flag and "✅" or "❌"
@@ -93,6 +241,7 @@ do
                     str = status
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end)
 
@@ -100,7 +249,7 @@ do
     local str2 = ""
 
     spawn(function()
-        while task.wait(1) do
+        while __vantaAlive() and (task.wait(1)) do
             pcall(function()
                 local kitsuneIsland = game:GetService("Workspace").Map:FindFirstChild("KitsuneIsland")
                 local status = kitsuneIsland and "✅" or "❌"
@@ -111,13 +260,14 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v5 = tbl.Info:AddParagraph("Prehistoric Island", "Status: ")
     local str3 = ""
 
     task.spawn(function()
-        while task.wait(1) do
+        while __vantaAlive() and (task.wait(1)) do
             pcall(function()
                 local prehistoricIsland = game.Workspace._WorldOrigin.Locations:FindFirstChild("Prehistoric Island")
                 local status = prehistoricIsland and "✅" or "❌"
@@ -128,13 +278,14 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v6 = tbl.Info:AddParagraph("Frozen Dimension", "Status: ")
     local str4 = ""
 
     spawn(function()
-        while wait(1) do
+        while __vantaAlive() and (wait(1)) do
             pcall(function()
                 local frozenDimension = game.Workspace._WorldOrigin.Locations:FindFirstChild("Frozen Dimension")
                 local status = frozenDimension and "✅" or "❌"
@@ -145,13 +296,14 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v7 = tbl.Info:AddParagraph("Rip Indra", "Status: ")
     local str5 = ""
 
     spawn(function()
-        while wait(1) do
+        while __vantaAlive() and (wait(1)) do
             pcall(function()
                 local ripIndraTrueForm = game:GetService("ReplicatedStorage"):FindFirstChild("rip_indra True Form")
                 local status = (ripIndraTrueForm or game:GetService("Workspace").Enemies:FindFirstChild("rip_indra")) and "✅" or "❌"
@@ -162,13 +314,14 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v8 = tbl.Info:AddParagraph("Dough King", "Status: ")
     local str6 = ""
 
     spawn(function()
-        while wait(1) do
+        while __vantaAlive() and (wait(1)) do
             pcall(function()
                 local doughKing = game:GetService("ReplicatedStorage"):FindFirstChild("Dough King")
                 local status = (doughKing or game:GetService("Workspace").Enemies:FindFirstChild("Dough King")) and "✅" or "❌"
@@ -179,12 +332,13 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v9 = tbl.Info:AddParagraph("Full Moon", "")
 
     task.spawn(function()
-        while task.wait(1) do
+        while __vantaAlive() and (task.wait(1)) do
             pcall(function()
                 local moonTextureId = game:GetService("Lighting").Sky.MoonTextureId
                 local str7 = "Moon: 0/5"
@@ -204,12 +358,13 @@ do
                 v9:SetDesc(str7)
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v10 = tbl.Info:AddParagraph("Legendary Sword", "Status: ")
 
     spawn(function()
-        while wait(5) do
+        while __vantaAlive() and (wait(5)) do
             pcall(function()
                 local tbl2 = {}
 
@@ -224,12 +379,13 @@ do
                 setDesc(v10, str7)
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v11 = tbl.Info:AddParagraph("Cake Prince", "")
 
     spawn(function()
-        while wait(1) do
+        while __vantaAlive() and (wait(1)) do
             local ok, result = pcall(function()
                 return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("CakePrinceSpawner")
             end)
@@ -242,17 +398,19 @@ do
 
             v11:SetDesc(str7)
         end
+        if not __vantaAlive() then return end
     end)
 
     local Bone_ = tbl.Info:AddParagraph("Bone", "")
 
     spawn(function()
-        while wait(1) do
+        while __vantaAlive() and (wait(1)) do
             pcall(function()
                 local response = game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Check")
                 Bone_:SetDesc("You Have: " .. tostring(response) .. " Bones")
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local rfSubmarineWorkerSpeak = replicated.Modules.Net["RF/SubmarineWorkerSpeak"]
@@ -433,7 +591,7 @@ do
                     flag = true
 
                     task.spawn(function()
-                        while _G.AutoChestBP and localPlayer.Character and localPlayer.Character.Parent do
+                        while __vantaAlive() and (_G.AutoChestBP and localPlayer.Character and localPlayer.Character.Parent) do
                             local v19 = fn2()
 
                             if #v19 > 0 then
@@ -442,12 +600,14 @@ do
 
                             task.wait(0.1)
                         end
+                        if not __vantaAlive() then return end
 
                         flag = false
                     end)
                 end
 
                 localPlayer.CharacterAdded:Connect(function()
+                    if not __vantaAlive() then return end
                     fn()
                     task.wait(0.5)
 
@@ -658,7 +818,7 @@ do
     local v23 = tbl.Main:AddParagraph("Elite Hunter", "Status: ❌ | Killed: 0")
 
     spawn(function()
-        while wait(1) do
+        while __vantaAlive() and (wait(1)) do
             local diablo = game:GetService("ReplicatedStorage"):FindFirstChild("Diablo")
             local str7 = (diablo or game:GetService("ReplicatedStorage"):FindFirstChild("Deandre") or game:GetService("ReplicatedStorage"):FindFirstChild("Urban") or game:GetService("Workspace").Enemies:FindFirstChild("Diablo") or game:GetService("Workspace").Enemies:FindFirstChild("Deandre") or game:GetService("Workspace").Enemies:FindFirstChild("Urban")) and "✅" or "❌"
 
@@ -671,6 +831,7 @@ do
             local v25 = v24(n)
             v23:SetDesc("Status: " .. str7 .. " | Killed: " .. v25)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v24 = tbl.Main:AddToggle({
@@ -718,7 +879,7 @@ do
     local v26 = tbl.Main:AddParagraph("Cake Princes", "")
 
     spawn(function()
-        while wait(0.2) do
+        while __vantaAlive() and (wait(0.2)) do
             pcall(function()
                 local v27 = string.match(replicated.Remotes.CommF_:InvokeServer("CakePrinceSpawner"), "%d+")
 
@@ -730,6 +891,7 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v27 = tbl.Main:AddToggle({
@@ -793,12 +955,13 @@ do
     local Bones = tbl.Main:AddParagraph("Bones", "")
 
     spawn(function()
-        while wait(1) do
+        while __vantaAlive() and (wait(1)) do
             pcall(function()
                 local response = game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Check")
                 Bones:SetDesc("Bones : " .. tostring(response))
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     tbl.Main:AddToggle({
@@ -867,13 +1030,14 @@ do
 
     spawn(function()
         pcall(function()
-            while wait(1) do
+            while __vantaAlive() and (wait(1)) do
                 if workspace.Enemies:FindFirstChild("Tyrant of the Skies") then
                     v34:SetDesc("✅")
                 else
                     v34:SetDesc("❌")
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end)
 
@@ -882,7 +1046,7 @@ do
     task.spawn(function()
         local flag = false
 
-        while task.wait(1) do
+        while __vantaAlive() and (task.wait(1)) do
             local ok, result, result2 = pcall(Check_Eye)
 
             if ok then
@@ -895,6 +1059,7 @@ do
                 end
             end
         end
+        if not __vantaAlive() then return end
     end)
 
     local v36 = tbl.Main:AddToggle({
@@ -1272,9 +1437,11 @@ do
 
                 repeat
                     wait()
-                until game:IsLoaded()
+                until (game:IsLoaded()) or not __vantaAlive()
+                if not __vantaAlive() then return end
 
                 game:GetService("Players").LocalPlayer.Idled:Connect(function()
+                    if not __vantaAlive() then return end
                     VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
                     wait(1)
                     VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
@@ -1476,7 +1643,7 @@ do
     local v65 = tbl.Quests:AddParagraph("Skull Guitar Quests", "")
 
     spawn(function()
-        while wait(0.2) do
+        while __vantaAlive() and (wait(0.2)) do
             pcall(function()
                 if Quest1 == true then
                     v65:SetDesc("Quest Number : Quest1")
@@ -1493,6 +1660,7 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     tbl.Quests:AddToggle({
@@ -1517,7 +1685,7 @@ do
     local v66 = tbl.Quests:AddParagraph("Number Cursed Dual Katana quests", "Quest Numbers :")
 
     spawn(function()
-        while wait(0.2) do
+        while __vantaAlive() and (wait(0.2)) do
             if QuestYama_1 == true then
                 v66:SetDesc("Quest Numbers : yama quest 1")
             elseif QuestYama_2 == true then
@@ -1532,6 +1700,7 @@ do
                 v66:SetDesc("Quest Numbers : CDK done!!")
             end
         end
+        if not __vantaAlive() then return end
     end)
 
     local v67 = tbl.Quests:AddToggle({
@@ -2067,6 +2236,7 @@ do
     })
 
     game:GetService("RunService").RenderStepped:Connect(function()
+        if not __vantaAlive() then return end
         if getgenv().SpeedBoat then
             local localPlayer = game:GetService("Players").LocalPlayer
 
@@ -2293,13 +2463,14 @@ do
     local v113 = tbl.SeaEvent:AddParagraph("Kitsune Island Status", "")
 
     spawn(function()
-        while wait(0.2) do
+        while __vantaAlive() and (wait(0.2)) do
             if not workspace.Map:FindFirstChild("KitsuneIsland") and not workspace._WorldOrigin.Locations:FindFirstChild("Kitsune Island") then
                 v113:SetDesc("Kitsune Island : False")
             else
                 v113:SetDesc("Kitsune Island : True")
             end
         end
+        if not __vantaAlive() then return end
     end)
 
     tbl.SeaEvent:AddToggle({
@@ -2359,20 +2530,21 @@ do
 
     spawn(function()
         pcall(function()
-            while wait(0.2) do
+            while __vantaAlive() and (wait(0.2)) do
                 if workspace._WorldOrigin.Locations:FindFirstChild("Frozen Dimension") then
                     v114:SetDesc("Frozen Dimension : True")
                 else
                     v114:SetDesc("Frozen Dimension : False")
                 end
             end
+            if not __vantaAlive() then return end
         end)
     end)
 
     local v115 = tbl.SeaEvent:AddParagraph("Spy Status", "")
 
     spawn(function()
-        while wait(0.2) do
+        while __vantaAlive() and (wait(0.2)) do
             pcall(function()
                 local v116 = string.match(replicated.Remotes.CommF_:InvokeServer("InfoLeviathan", "1"), "%d+")
 
@@ -2385,6 +2557,7 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     tbl.SeaEvent:AddButton({
@@ -2588,13 +2761,14 @@ do
     local v127 = tbl.Prehistoric:AddParagraph("Prehistoric Island Status", "")
 
     spawn(function()
-        while wait(0.2) do
+        while __vantaAlive() and (wait(0.2)) do
             if not workspace.Map:FindFirstChild("PrehistoricIsland") and not workspace._WorldOrigin.Locations:FindFirstChild("Prehistoric Island") then
                 v127:SetDesc("Prehistoric Island : False")
             else
                 v127:SetDesc("Prehistoric Island : True")
             end
         end
+        if not __vantaAlive() then return end
     end)
 
     tbl.Prehistoric:AddButton({
@@ -2698,17 +2872,18 @@ do
     local v133 = tbl.Race:AddParagraph("Mirage Island Status", "")
 
     spawn(function()
-        while wait(0.2) do
+        while __vantaAlive() and (wait(0.2)) do
             if not workspace.Map:FindFirstChild("MysticIsland") and not workspace._WorldOrigin.Locations:FindFirstChild("Mirage Island") then
                 v133:SetDesc("Mirage Island : False")
             else
                 v133:SetDesc("Mirage Island : True")
             end
         end
+        if not __vantaAlive() then return end
     end)
 
     spawn(function()
-        while wait(0.2) do
+        while __vantaAlive() and (wait(0.2)) do
             pcall(function()
                 local v134 = Getmoon()
 
@@ -2731,6 +2906,7 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     tbl.Race:AddToggle({
@@ -2751,13 +2927,14 @@ do
 
             if MirageIslandESP then
                 task.spawn(function()
-                    while MirageIslandESP do
+                    while __vantaAlive() and (MirageIslandESP) do
                         if UpdateIslandMirageESP then
                             UpdateIslandMirageESP()
                         end
 
                         task.wait(1)
                     end
+                    if not __vantaAlive() then return end
                 end)
             elseif UpdateIslandMirageESP then
                 UpdateIslandMirageESP()
@@ -2898,9 +3075,10 @@ do
 
     spawn(function()
         pcall(function()
-            while wait(0.2) do
+            while __vantaAlive() and (wait(0.2)) do
                 v138:SetDesc("Tiers - V4 :  " .. plr.Data.Race.C.Value)
             end
+            if not __vantaAlive() then return end
         end)
     end)
 
@@ -3114,10 +3292,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while BerryEsp do
+                    while __vantaAlive() and (BerryEsp) do
                         berriesEsp()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             else
                 for i, child in ipairs(workspace:GetChildren()) do
@@ -3138,10 +3317,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while PlayerEsp do
+                    while __vantaAlive() and (PlayerEsp) do
                         EspPly()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             else
                 local v150 = next
@@ -3167,10 +3347,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while ChestESP do
+                    while __vantaAlive() and (ChestESP) do
                         ChestEsp()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             else
                 for i, v150 in ipairs(game:GetService("CollectionService"):GetTagged("_ChestTagged")) do
@@ -3193,10 +3374,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while DevilFruitESP do
+                    while __vantaAlive() and (DevilFruitESP) do
                         DevEsp()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             else
                 local v150 = next
@@ -3222,10 +3404,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while IslandESP do
+                    while __vantaAlive() and (IslandESP) do
                         LocationEsp()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             else
                 local v150 = next
@@ -3251,10 +3434,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while FlowerESP do
+                    while __vantaAlive() and (FlowerESP) do
                         flowerEsp()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             else
                 for k, child in pairs(workspace:GetChildren()) do
@@ -3277,10 +3461,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while LegenS do
+                    while __vantaAlive() and (LegenS) do
                         LegenSword()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             elseif workspace:FindFirstChild("Lgd") then
                 workspace:FindFirstChild("Lgd"):Destroy()
@@ -3297,10 +3482,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while ColorEsp do
+                    while __vantaAlive() and (ColorEsp) do
                         HakiClorEsp()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             elseif workspace:FindFirstChild("Gay") then
                 workspace:FindFirstChild("Gay"):Destroy()
@@ -3317,10 +3503,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while ESPGear do
+                    while __vantaAlive() and (ESPGear) do
                         gearEsp()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             else
                 local mysticIsland = workspace.Map:FindFirstChild("MysticIsland")
@@ -3347,10 +3534,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while EspEventIsland do
+                    while __vantaAlive() and (EspEventIsland) do
                         EventIslandEsp()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             else
                 for k, child in pairs(workspace._WorldOrigin.Locations:GetChildren()) do
@@ -3373,10 +3561,11 @@ do
 
             if arg then
                 task.spawn(function()
-                    while advanEsp do
+                    while __vantaAlive() and (advanEsp) do
                         AdvanFruitEsp()
                         task.wait()
                     end
+                    if not __vantaAlive() then return end
                 end)
             elseif workspace:FindFirstChild("Adv") then
                 workspace:FindFirstChild("Adv"):Destroy()
@@ -3388,11 +3577,12 @@ do
     local v150 = tbl.Raids:AddParagraph("Stock Fruit", "Loading...")
 
     task.spawn(function()
-        while task.wait(60) do
+        while __vantaAlive() and (task.wait(60)) do
             pcall(function()
                 v150:SetDesc(getFruitStock())
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     -- Vanta: never call InvokeServer remotely-bound helpers synchronously
@@ -3634,7 +3824,7 @@ do
         Callback = function(tpLab)
             _G.TpLab = tpLab
 
-            while _G.TpLab do
+            while __vantaAlive() and (_G.TpLab) do
                 wait()
 
                 if _G.TpLab then
@@ -3645,6 +3835,7 @@ do
                     end
                 end
             end
+            if not __vantaAlive() then return end
         end,
     })
 
@@ -3740,7 +3931,7 @@ do
     local v163 = tbl.Combat:AddParagraph("All Players On Server", "")
 
     spawn(function()
-        while wait(Sec) do
+        while __vantaAlive() and (wait(Sec)) do
             pcall(function()
                 local n = #game:GetService("Players"):GetPlayers()
 
@@ -3751,6 +3942,7 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     local v164 = tbl.Combat:AddParagraph("Aimbot Status", "")
@@ -3767,7 +3959,7 @@ do
     end
 
     spawn(function()
-        while wait(0.2) do
+        while __vantaAlive() and (wait(0.2)) do
             pcall(function()
                 if _G.AimMethod then
                     if not _G.AimCam and not _G.AimbotGun then
@@ -3780,6 +3972,7 @@ do
                 end
             end)
         end
+        if not __vantaAlive() then return end
     end)
 
     tbl.Combat:AddDropdown({
@@ -4186,7 +4379,8 @@ do
                         if vantaMacro.loop and vantaMacro.running and vantaMacro.gen == gen then
                             task.wait(0.1)
                         end
-                    until not vantaMacro.loop or not vantaMacro.running or vantaMacro.gen ~= gen
+                    until (not vantaMacro.loop or not vantaMacro.running or vantaMacro.gen ~= gen) or not __vantaAlive()
+                    if not __vantaAlive() then return end
                 end)
                 if vantaMacro.gen == gen then
                     vantaMacro.running = false
@@ -4200,6 +4394,7 @@ do
         end
 
         vantaMacroUIS.InputBegan:Connect(function(input, gameProcessed)
+            if not __vantaAlive() then return end
             -- Blox Fruits binds Z/X/C/V/F through ContextActionService, so real
             -- skill presses arrive with gameProcessed == true. Only a focused
             -- text box should block recording / hotkeys.
@@ -4381,7 +4576,7 @@ do
             local v166, v167, v168, v169, v170, v171, n
             n = 1
 
-            while true do
+            while __vantaAlive() do
                 if n == 1 then
                     _G.Teleport = teleport
 
@@ -4423,6 +4618,7 @@ do
                     return
                 end
             end
+            if not __vantaAlive() then return end
         end,
     })
 
@@ -4864,7 +5060,8 @@ do
 
             repeat
                 wait()
-            until (result.HumanoidRootPart.Position - vector).Magnitude < 1
+            until ((result.HumanoidRootPart.Position - vector).Magnitude < 1) or not __vantaAlive()
+            if not __vantaAlive() then return end
 
             game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack({{NPC = "Dragon Wizard", Command = "DragonRace"}}))
         end,
@@ -5081,7 +5278,8 @@ do
                 v170 = ListServers(nextPageCursor)
                 v171 = v170.data[1]
                 nextPageCursor = v170.nextPageCursor
-            until v171
+            until (v171) or not __vantaAlive()
+            if not __vantaAlive() then return end
 
             TeleportService:TeleportToPlaceInstance(placeId, v171.id, plr)
         end,
@@ -5281,7 +5479,7 @@ local v3 = tbl.Misc:AddToggle({
         lighting.FogEnd = 999
 
         task.spawn(function()
-            while _G.RTXMode and _G.__VantaRTXGen == rtxGen do
+            while __vantaAlive() and (_G.RTXMode and _G.__VantaRTXGen == rtxGen) do
                 pcall(function()
                     if plr and plr.Character then
                         local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
@@ -5296,6 +5494,7 @@ local v3 = tbl.Misc:AddToggle({
                 end)
                 task.wait(0.5)
             end
+            if not __vantaAlive() then return end
             if _G.__VantaRTXGen == rtxGen then
                 cleanupRTX()
             end
@@ -5380,6 +5579,7 @@ do
         bgCap = 30,
         focused = true,
         ready = false,
+        applied = false,
     }
     local vantaFpsStatus
 
@@ -5391,6 +5591,7 @@ do
             cap = 0
         end
         if vantaSetFpsCap then
+            vantaFps.applied = true
             pcall(vantaSetFpsCap, cap)
         end
         if vantaFpsStatus then
@@ -5409,6 +5610,7 @@ do
     end
 
     vantaFpsUIS.WindowFocused:Connect(function()
+        if not __vantaAlive() then return end
         vantaFps.focused = true
         if vantaFps.ready then
             vantaFpsApply()
@@ -5416,6 +5618,7 @@ do
     end)
 
     vantaFpsUIS.WindowFocusReleased:Connect(function()
+        if not __vantaAlive() then return end
         vantaFps.focused = false
         if vantaFps.ready then
             vantaFpsApply()
@@ -5483,6 +5686,17 @@ do
         end)
     end
     vantaFps.ready = true
+    pcall(function()
+        local boot = getgenv().__VOIDWARE
+        if type(boot) == "table" and type(boot.Cleanups) == "table" then
+            table.insert(boot.Cleanups, function()
+                if vantaFps.applied and vantaSetFpsCap then
+                    vantaFps.applied = false
+                    pcall(vantaSetFpsCap, 60)
+                end
+            end)
+        end
+    end)
 end
 
 tbl.Misc:AddSection("Other")
@@ -5500,6 +5714,7 @@ tbl.Misc:AddButton({
             end
 
             child.Handle.Touched:Connect(function(hit)
+                if not __vantaAlive() then return end
                 if hit.Parent == plr.Character then
                     child.Parent = plr.Backpack
                     plr.Character.Humanoid:EquipTool(child)
@@ -5742,7 +5957,7 @@ tbl.Misc:AddButton({
 })
 
 task.spawn(function()
-    while task.wait(6) do
+    while __vantaAlive() and (task.wait(6)) do
         pcall(function()
             local comm = replicated.Remotes.CommF_
             if getgenv().VantaAutoBuyStyleEnabled and getgenv().VantaAutoBuyStyle then
@@ -5818,12 +6033,13 @@ task.spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
     local lastLevel = nil
     local lastMirage = false
-    while task.wait(3) do
+    while __vantaAlive() and (task.wait(3)) do
         pcall(function()
             if getgenv().VantaWebhookLevel and plr and plr:FindFirstChild("Data") and plr.Data:FindFirstChild("Level") then
                 local level = plr.Data.Level.Value
@@ -5845,11 +6061,12 @@ task.spawn(function()
             end
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 task.spawn(function()
     local lastSig = nil
-    while task.wait(30) do
+    while __vantaAlive() and (task.wait(30)) do
         pcall(function()
             if not getgenv().VantaWebhookFruitStock then
                 lastSig = nil
@@ -5947,6 +6164,7 @@ task.spawn(function()
             VantaSendWebhook("Vanta - Fruit Stock", table.concat(lines, "\n"))
         end)
     end
+    if not __vantaAlive() then return end
 end)
 
 v:Notify({

@@ -11,6 +11,11 @@ on every hit; the new loop caches the seed token, refreshes it in the background
 builds targets once per frame, and fires the frame's burst inline off a wall-clock
 accumulator.
 
+An **Unload** button (Info tab) stops every VOIDWARE loop, restores the `__namecall`
+hook, turns Fly / RTX / Full Bright / walk-speed / ESP state back to defaults, destroys
+the NightZ window and clears the hub's `getgenv()` entries. Re-executing the loadstring
+afterwards boots a fresh instance.
+
 Every hosted asset is served from this repository.
 
 ## Loadstrings
@@ -33,10 +38,12 @@ been run live in a Roblox session. See **Verification** and **Not verified** bel
 ## Boot chain
 
 1. `loader.lua` (unchanged; 184 B LF as served) loads `aero_1798825620195.lua`.
-2. `aero_1798825620195.lua` generates a boot nonce, sets `getgenv().VANTA_HOST` and
-   `getgenv().VANTA_BOOT_NONCE`, fetches + loads `nightz_uilibrary.lua?v=<nonce>`,
-   stores `getgenv().__VOIDWARE = { Host, Nonce, NightZ, Version = "v2.0.0" }`, then
-   loads `vanta_wiring.lua?v=<nonce>`.
+2. `aero_1798825620195.lua` first unloads any previous instance via
+   `getgenv().__VOIDWARE.Unload`, resets `getgenv().VantaUnloaded = false`, generates a
+   boot nonce, sets `getgenv().VANTA_HOST` and `getgenv().VANTA_BOOT_NONCE`, fetches +
+   loads `nightz_uilibrary.lua?v=<nonce>`, stores
+   `getgenv().__VOIDWARE = { Host, Nonce, NightZ, Version = "v2.0.0", Unloaded = false, Cleanups = {} }`,
+   then loads `vanta_wiring.lua?v=<nonce>`.
 3. `vanta_wiring.lua` fetches + runs `core_clean.lua?v=<nonce>` (line 9) and
    `ui.luau?v=<nonce>` (line 11) from the same host. The shim reads
    `getgenv().__VOIDWARE.NightZ` to build the window.
@@ -57,15 +64,16 @@ tagline, ghost text, notify defaults); NightZ's device/settings folder is `VOIDW
 | Tabs | 14 | NightZ tabs match Vanta's 14 tabs |
 | Sections | 69 | 66 `AddSection` calls + 3 lazy "General" sections |
 | Toggles | 244 | |
-| Buttons | 100 | |
+| Buttons | 101 | includes the Info tab `Unload` button |
 | Dropdowns | 24 | 26 call sites; `Select Mob` exists in World1/2/3 branches and only the active world's one instantiates |
 | Sliders | 14 | includes `Fast Attack Speed` and `Farm Height` |
 | Textboxes | 3 | `Input Job Id`, `Webhook URL`, `Fruit Stock Filter` |
 | Paragraphs | 30 | |
 
 The harness also exercised the "Strong" device dialog, the intro (6.5 s) and a
-`Game Time` paragraph render, plus toggle/slider handles for fast attack and
-`Farm Height` (default 50, raised to 120, clamped to 200).
+`Game Time` paragraph render, toggle/slider handles for fast attack and
+`Farm Height` (default 50, raised to 120, clamped to 200), and the `Unload` button
+(click → teardown → quiet, reload → working instance, second click → teardown).
 
 ## Fast attack
 
@@ -164,6 +172,80 @@ in `core_clean.lua`, which reads `getgenv().FarmHeight` (default `50`, clamped
 | Seed returning `nil` | 400 hits in 1.0 s, 2 failed refreshes, recovery seeds again |
 | Seed refresh cadence | ~1 refresh per 0.75 s, ~90 ms RTT in the mock |
 
+## Unload
+
+`Unload` is a button in the **Info** tab directly below **Discord Community**.
+Its callback runs `v.Unload` through `task.defer`; the function itself is guarded
+so calling it twice is a no-op. On click it:
+
+- sets `getgenv().VantaUnloaded = true`, marks `getgenv().__VOIDWARE.Unloaded = true`,
+  and rotates `getgenv().VantaCoreToken = {}` so every core loop / callback (which
+  checks `VantaCoreOwned()`) and every wiring loop / callback (which checks
+  `__vantaAlive()`) goes inert;
+- runs the registered cleanups: restores the original `game` metatable `__namecall`
+  (`setreadonly` wrapped in `pcall`) and disables Fly via `toggleFly(false)`
+  (`PlatformStand = false`, `BodyGyro` / `BodyVelocity` destroyed, collisions and mass
+  restored);
+- resets shared state: `VantaWalkSpeed = 16` and `Humanoid.WalkSpeed = 16`,
+  `NoClip = false`, `NoClipShip = false`, `VantaBringMobs = false`, `_B = false`,
+  `Seriality = false` (`_G.Seriality` too), `RTXMode = false`,
+  `FastAttackGun = false`, `HopServerAdmin = false`, `OnFarm = false`, Full Bright off;
+- restores the pre-RTX lighting snapshot and destroys `VantaRTXColor` /
+  `VantaRTXLight`, destroys ESP artifacts (`NameEsp*`, `MirageEsp`,
+  `ChestEspAttachment`, `BerryEspPart_*`, workspace `Adv` / `Gay` / `Lgd`) and any
+  `BodyClip` / `highlight` on the character;
+- restores the FPS cap to `60` if the FPS panel had applied a cap (`setfpscap`
+  available);
+- closes the UI through the NightZ `Window.Destroy()` path (ScreenGui, blur effect and
+  window connections), then clears `getgenv().VantaHitStats`,
+  `getgenv().__VOIDWARE_UI` and `getgenv().__VOIDWARE` (only if still this instance),
+  and prints `[VOIDWARE] Unloaded`.
+
+**How the loops stop:** every `while` and `repeat … until` in `core_clean.lua` and
+`vanta_wiring.lua` was rewritten to short-circuit on `__vantaAlive()`, every inline
+`:Connect(function(...)` callback returns early when not alive, and a post-loop
+`if not __vantaAlive() then return end` was inserted after every `while` / `repeat`
+so a thread that exits a loop on unload never executes the statements after it
+(the one exception is a `while` that is the final statement of a closing `end)` line —
+none exist). Counts: wiring 47 `while` / 4 `repeat` / 7 `:Connect` / 51 post-loop
+guards; core 258 `while` / 138 `repeat` / 22 `:Connect` / 396 post-loop guards, plus
+the delayed 8 s server-browser probe is guarded at entry. `__vantaAlive()` is a
+per-boot closure: core's is a local function; wiring's is the single new main-chunk
+local built as `(function(__boot, __genv) … end)(__VOIDWARE, getgenv())` so the chunk
+stays under Luau's 200-local register limit, and each closure checks its own captured
+boot table + `VantaUnloaded`. Old instances from a reload therefore stay inert even
+when bare globals are shared between chunks.
+
+**Harness results (offline, Luau 0.750):**
+
+```text
+UNLOAD_BUTTON=true
+[VOIDWARE] Unloaded
+UNLOAD_STATE flag=true boot=true ui=true stats=true tokenRotated=true coregui=0 seriality=false walk=16 noclip=false bring=false farm=false
+UNLOAD_HUMAN WalkSpeed=16 PlatformStand=false
+UNLOAD_IDEMPOTENT ok=true err=nil
+UNLOAD_QUIET hitsDelta=0 seedsDelta=0 errDelta=0 sigDelta=0 pendingBefore=0/241 pendingAfter=0/10
+---- reload after unload ----
+RELOAD_BOOT_DONE=true ERR=nil
+RELOAD_STATE ui=true window=true unloaded=false coregui=1 version=v2.0.0
+RELOAD_FLOW hitsPerSec=377.5 seedsDelta=1 stats=true farmHeight=50 rate=400
+[VOIDWARE] Unloaded
+UNLOAD2 button=true unloaded=true ui=false coregui=0 hitsDelta=0
+```
+
+- First click: `VantaUnloaded=true`, `__VOIDWARE`/`__VOIDWARE_UI`/`VantaHitStats` nil,
+  core token rotated to an empty table, `CoreGui` children `1 → 0`, `_G.Seriality`
+  false, `VantaWalkSpeed`/`Humanoid.WalkSpeed` 16, `PlatformStand=false`. Advancing
+  1.0 s produced 0 new hits, 0 new seeds, 0 new thread/signal errors; scheduled
+  coroutines dropped from 241 to 10 (remaining are long `task.wait` threads that exit
+  on their next wake).
+- Reload: running the aero chunk again boots a completely new instance
+  (`ui=true`, `window=true`, `CoreGui` back to 1, `VantaUnloaded=false`), fast attack
+  resumes at ~377 hits/s measured over 1.2 s (includes boot ramp), seed refresh
+  cadence is a single `seedsDelta=1` (no duplicate old refresher), `Farm Height` back
+  at default `50`, `FastAttackRate=400`.
+- Second click on the reloaded instance tears it down again cleanly (0 hits after).
+
 ## Safety audit
 
 ### Outbound network access
@@ -202,6 +284,10 @@ every 15 s. Leaving it unset/false keeps reporting and the dictionary fetch disa
   (`VapeVoidware/WindUI/...`, the repaired shell) were deleted; nothing loads or
   contacts the old vendor hosts. `loader.lua` is unchanged and loads the new
   orchestrator.
+- **Unload feature added** — Info tab `Unload` button plus `__vantaAlive()` guards on
+  every loop/callback and registered cleanups (namecall restore, fly off, FPS cap,
+  lighting, ESP, window destroy). No new outbound hosts or requests; reload cleanly
+  replaces the previous instance.
 
 ### Executor hooks and local I/O (for transparency)
 
@@ -211,7 +297,7 @@ This is a game-modification script; it uses normal executor capabilities:
   `newcclosure`, `getnamecallmethod`): for `RemoteEvent:FireServer` calls only, it
   substitutes the cached `MousePos` as the second argument when aim/mastery/skill
   toggles are active (`FarmMastery_G`, `AimMethod`, `Prehis_Skills`, etc.). All other
-  namecalls pass through untouched.
+  namecalls pass through untouched. **Unload restores the original `__namecall`.**
 - `fireclickdetector` (quest/NPC dialogs), `firetouchinterest` (quest torch/pedestals),
   `firesignal` / `getconnections` (UI button interactions for quest/race flows),
   `sethiddenproperty(..., "SimulationRadius", math.huge)` (player network ownership
@@ -242,16 +328,18 @@ served from their VOIDWARE URLs.
   | File | Source bytes | Bytecode | SHA-256 |
   | --- | ---: | ---: | --- |
   | `loader.lua` | 184 | 212 | `bd065fea110106c967e59b499b6b7a1789ed67dac61b3b618f3fb640bc13b9d2` |
-  | `aero_1798825620195.lua` | 1,164 | 1,033 | `ee7882f51d59b005097a18eee5ef8ff41d674391b7f32de44c45ac81855b8902` |
+  | `aero_1798825620195.lua` | 1,441 | 1,222 | `f7b5b07c9c8ffa78f3a080b71a8f38c6d8d70f813ba4ee7b538bdb5d75ef50b0` |
   | `nightz_uilibrary.lua` | 98,091 | 88,521 | `1828d26dd32554e2275f19e202dc439a7d0e6555036e0ad527d15767c92618ab` |
-  | `vanta_wiring.lua` | 170,690 | 129,418 | `ce296d2edded2a1cdfcbf6411593eaf7c29367fb6afef1698cadc7dac66fd089` |
-  | `core_clean.lua` | 705,323 | 492,383 | `03ee9354070684beb675644215fef2aaf0e1142f947c6bb9ce0bac1a167f04e4` |
+  | `vanta_wiring.lua` | 180,501 | 135,746 | `264d9f13d9bada4cb1d87934e96d5cc5dae4ee542d3b9cbf3d3e5e4a495203f6` |
+  | `core_clean.lua` | 735,903 | 511,499 | `cf3d397bfb776eace5ee5ce8d9ff33c4f802358e39ef5d26fe82c2c42918a02b` |
   | `ui.luau` | 24,689 | 17,133 | `6efcff0ffebce4ab89eecfcf0f61f59a2783b70e62e14ac486dfbff73a38c4f9` |
 
 - Harness run: `BOOT_DONE=true`, `UI_PRESENT=true`, `NIGHTZ_WINDOW=true`,
-  `THREAD_ERRORS=0`, `WARNINGS=0`, `SIGNAL_ERRORS=0`.
-- HTTP audit: 4 GETs, all to `raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/`
-  (`HTTP_BAD_HOSTS=0`); `OUTBOUND_REQUEST_COUNT=0`; `FILES_WRITTEN=VOIDWARE/Device.json`.
+  `THREAD_ERRORS=0`, `WARNINGS=0`, `SIGNAL_ERRORS=0`, `STACK_DONE`.
+- HTTP audit: two boot cycles in the same harness run (initial boot + reload after
+  unload) made 8 GETs total (4 + 4), all to
+  `raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/` (`HTTP_BAD_HOSTS=0`);
+  `OUTBOUND_REQUEST_COUNT=0`; `FILES_WRITTEN=VOIDWARE/Device.json`.
 - Init callbacks: `Seriality=true`, `FastAttackRate=400`, `ChooseWP=Melee`,
   `BringMobs=false`, `BringMobsRadius=3000`, `TweenSpeedNear=180`,
   `SelectMob=Pirate Millionaire`, `SelectedMasterySkills=Z,X,C,V,F`, `UIScale=1`,
@@ -259,6 +347,9 @@ served from their VOIDWARE URLs.
 - Fast-attack checks all passed (see measurements above); `VantaHitStats` has all 17
   expected fields; token/bucket-name/head/hit-list validation reported 0 bad across
   every measured window.
+- Unload checks all passed (see **Unload** above): button found (`buttons=101`),
+  teardown state verified, 0 hits/seeds/errors in the 1.0 s after click, reload boots
+  a working instance with 0 stale-loop duplication, second unload clean.
 
 ### Not verified
 
@@ -278,9 +369,9 @@ served from their VOIDWARE URLs.
 | File | Role |
 | --- | --- |
 | `loader.lua` | 184 B (LF) entry loader; loads `aero_1798825620195.lua` |
-| `aero_1798825620195.lua` | Boot orchestrator: nonce, NightZ load, `__VOIDWARE`, wiring load |
+| `aero_1798825620195.lua` | Boot orchestrator: unload previous instance, reset `VantaUnloaded`, nonce, NightZ load, `__VOIDWARE` (with `Unloaded`/`Cleanups`/`Unload`), wiring load |
 | `nightz_uilibrary.lua` | NightZ UI library (VOIDWARE branding, folder `VOIDWARE`) |
 | `ui.luau` | Vanta → NightZ UI shim (returns library table with `MakeWindow`) |
-| `vanta_wiring.lua` | Vanta wiring / control tree (5,957 lines) |
-| `core_clean.lua` | Vanta backend + VOIDWARE fast attack, farm-height and safety patches |
+| `vanta_wiring.lua` | Vanta wiring / control tree, `Unload` button + unload closure, loop/callback guards (6,175 lines) |
+| `core_clean.lua` | Vanta backend + VOIDWARE fast attack, farm-height, unload guards/cleanups and safety patches (20,603 lines) |
 | `README.md` | This file |
