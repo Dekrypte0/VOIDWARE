@@ -79,4 +79,37 @@ genv.__VOIDWARE = {
     Cleanups = {},
 }
 
-loadstring(fetch(HOST .. "vanta_wiring.lua?v=" .. nonce))()
+-- Vanta hands every loadstring chunk its own environment table, so bare
+-- globals written by core_clean.lua (replicated, plr, Remotes, _tp, ...) were
+-- invisible to vanta_wiring.lua. Detect that split (a probe chunk's global
+-- write does not land in getgenv) and run wiring + core against one shared env
+-- table whose reads fall through to getgenv. On executors (and the offline
+-- harness) where chunks already share getgenv, keep the plain path.
+local sharedChunkEnv = false
+do
+    local probe = loadstring("__vanta_env_probe = 1")
+    if probe then
+        pcall(probe)
+        local okRead, seen = pcall(function()
+            return genv.__vanta_env_probe
+        end)
+        sharedChunkEnv = okRead and seen == 1
+        pcall(function()
+            genv.__vanta_env_probe = nil
+        end)
+    end
+end
+
+local wiringChunk, wiringErr = loadstring(fetch(HOST .. "vanta_wiring.lua?v=" .. nonce))
+if not wiringChunk then
+    error("[VOIDWARE] failed to compile wiring: " .. tostring(wiringErr))
+end
+if not sharedChunkEnv then
+    local bootEnv = setmetatable({}, { __index = genv })
+    genv.__VOIDWARE_BOOT_ENV = bootEnv
+    local okSetEnv = pcall(setfenv, wiringChunk, bootEnv)
+    if not okSetEnv then
+        error("[VOIDWARE] failed to bind shared boot environment")
+    end
+end
+wiringChunk()

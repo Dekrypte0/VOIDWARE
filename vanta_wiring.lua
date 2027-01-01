@@ -44,7 +44,17 @@ do
     local __vanta_nonce = tostring((getgenv and getgenv().VANTA_BOOT_NONCE) or os.clock()) .. "_" .. tostring(math.random(100000, 999999))
     local __vanta_host = (getgenv and getgenv().VANTA_HOST) or "https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/"
     local __vanta_fetch = (getgenv and getgenv().__vantaFetch) or function(u) return game:HttpGet(u) end
-    loadstring(__vanta_fetch(__vanta_host .. "core_clean.lua?v=" .. __vanta_nonce))()
+    -- Vanta chunks do not share bare globals; aero sets __VOIDWARE_BOOT_ENV so
+    -- core_clean and wiring run against the same env table. Wrapped in an IIFE
+    -- so these locals don't count toward the main chunk's 200-register limit.
+    (function()
+        local coreChunk = loadstring(__vanta_fetch(__vanta_host .. "core_clean.lua?v=" .. __vanta_nonce))
+        local sharedEnv = (type(getgenv) == "function" and getgenv().__VOIDWARE_BOOT_ENV) or nil
+        if sharedEnv ~= nil then
+            pcall(setfenv, coreChunk, sharedEnv)
+        end
+        coreChunk()
+    end)()
 
     v = loadstring(__vanta_fetch(__vanta_host .. "ui.luau?v=" .. __vanta_nonce))():MakeWindow({
         Title = "VOIDWARE",
