@@ -216,7 +216,8 @@ end
 local SOFT = { Image = "", Slice = Rect.new(80, 80, 112, 112), Spread = 48 }
 do
 	local DIRS = Library.Folder .. "/assets"
-	local URL = getgenv().VW_ASSET_URL or "https://files.vapevoidware.xyz/VapeVoidware/VoidWind/main/assets/"
+	-- [VOIDWARE self-host] vendor asset host (files.vapevoidware.xyz) removed; built-in fallbacks are used
+	local URL = getgenv().VW_ASSET_URL
 	local function ensureDirs()
 		pcall(function()
 			if not isfolder(Library.Folder) then makefolder(Library.Folder) end
@@ -227,6 +228,7 @@ do
 		local path = DIRS .. "/" .. name
 		local ok, data = pcall(readfile, path)
 		if not (ok and type(data) == "string" and #data >= minSize) then
+			if not URL then error("remote assets disabled") end
 			data = game:HttpGet(URL .. name, true)
 			assert(#data >= minSize, "bad asset " .. name)
 			ensureDirs()
@@ -304,7 +306,7 @@ end
 -- ===== icons (Lucide, one image per icon) =====
 local IconIds
 pcall(function()
-	IconIds = loadstring(game:HttpGet("https://raw.githubusercontent.com/Footagesus/Icons/refs/heads/main/lucide/dist/Icons.lua"))()
+	IconIds = loadstring(game:HttpGet("https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/VapeVoidware/WindUI/main/voidwind/Icons.lua"))()
 end)
 local function setIcon(img, name)
 	local ALIAS = { ["bar-chart-3"] = "chart-bar", ["bar-chart"] = "chart-bar", ["home"] = "house", ["shopping-cart"] = "shopping-cart" }
@@ -1343,23 +1345,6 @@ function Tab:AddBanner(id, cfg)
 			label.Text = (tostring(to):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
 		end)
 	end
-	task.spawn(function()
-		local ok, info = pcall(function()
-			return HttpService:JSONDecode(game:HttpGet("https://discord.com/api/v9/invites/" .. (cfg.Invite or "voidware") .. "?with_counts=true", true))
-		end)
-		if not ok or type(info) ~= "table" then online.Text, members.Text = "-", "-" return end
-		if info.approximate_presence_count then countUp(online, info.approximate_presence_count) online.Text = online.Text .. "" end
-		if info.approximate_member_count then countUp(members, info.approximate_member_count) end
-		local g = info.guild
-		if g and g.banner then
-			local url = ("https://cdn.discordapp.com/banners/%s/%s.png?size=1024"):format(g.id, g.banner)
-			local asset = Library:FetchImage(url, "banner_" .. g.banner .. ".png")
-			if asset then
-				img.Image = asset
-				tw(img, 0.8, { ImageTransparency = 0 })
-			end
-		end
-	end)
 	table.insert(Library._layoutHooks, function(nar, compact)
 		card.Size = UDim2.new(1, 0, 0, cfg.Height or (if compact then 96 elseif nar then 118 else 140))
 		members.Parent.Visible = not nar
