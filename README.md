@@ -32,7 +32,7 @@ been run live in a Roblox session. See **Verification** and **Not verified** bel
 
 ## Boot chain
 
-1. `loader.lua` (186 B, unchanged) loads `aero_1798825620195.lua`.
+1. `loader.lua` (unchanged; 184 B LF as served) loads `aero_1798825620195.lua`.
 2. `aero_1798825620195.lua` generates a boot nonce, sets `getgenv().VANTA_HOST` and
    `getgenv().VANTA_BOOT_NONCE`, fetches + loads `nightz_uilibrary.lua?v=<nonce>`,
    stores `getgenv().__VOIDWARE = { Host, Nonce, NightZ, Version = "v2.0.0" }`, then
@@ -215,7 +215,7 @@ served from their VOIDWARE URLs.
 
   | File | Source bytes | Bytecode | SHA-256 |
   | --- | ---: | ---: | --- |
-  | `loader.lua` | 186 | 212 | `8817f4ce5e18e4b02fea0ffda95fc17d13e4c87448105b54ec47db2222d38d50` |
+  | `loader.lua` | 184 | 212 | `bd065fea110106c967e59b499b6b7a1789ed67dac61b3b618f3fb640bc13b9d2` |
   | `aero_1798825620195.lua` | 1,164 | 1,033 | `ee7882f51d59b005097a18eee5ef8ff41d674391b7f32de44c45ac81855b8902` |
   | `nightz_uilibrary.lua` | 98,091 | 88,521 | `1828d26dd32554e2275f19e202dc439a7d0e6555036e0ad527d15767c92618ab` |
   | `vanta_wiring.lua` | 170,339 | 129,157 | `cf96ff257aba6696911b9d1d24aaf3ee4dd7c03bda9d09278eae9b46c67809fc` |
@@ -250,7 +250,7 @@ served from their VOIDWARE URLs.
 
 | File | Role |
 | --- | --- |
-| `loader.lua` | 186 B entry loader; loads `aero_1798825620195.lua` |
+| `loader.lua` | 184 B (LF) entry loader; loads `aero_1798825620195.lua` |
 | `aero_1798825620195.lua` | Boot orchestrator: nonce, NightZ load, `__VOIDWARE`, wiring load |
 | `nightz_uilibrary.lua` | NightZ UI library (VOIDWARE branding, folder `VOIDWARE`) |
 | `ui.luau` | Vanta → NightZ UI shim (returns library table with `MakeWindow`) |
