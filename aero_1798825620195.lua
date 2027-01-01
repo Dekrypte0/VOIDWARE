@@ -1,12 +1,14 @@
 -- VOIDWARE boot orchestrator (entry point executed by loader.lua).
 -- 1. Fresh-fetch helper: request() bypasses Vanta's URL-keyed HttpGet cache.
 -- 2. If a previous VOIDWARE instance is still loaded, unload it cleanly.
--- 3. Fetch + load the NightZ front-end library into getgenv().__VOIDWARE.NightZ.
+-- 3. Fetch + load the old VoidWind (Voidware/WindUI) front end and its Lucide
+--    icon map into getgenv().__VOIDWARE.VoidWind / .Icons.
 -- 4. Hand the Vanta wiring/core their host + boot nonce and run the wiring,
---    which loads core_clean.lua and ui.luau (the Vanta UI shim for NightZ).
+--    which loads core_clean.lua and ui.luau (the Vanta UI shim for VoidWind).
 
 local DEFAULT_HOST = "https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/"
 local VERSION = "v2.0.0"
+local VW_DIR = "VapeVoidware/WindUI/main/voidwind/"
 local genv = getgenv()
 
 -- loader.lua picks a fresh random-case owner/repo base each boot (Vanta caches
@@ -62,18 +64,37 @@ local nonce = tostring(os.clock()) .. "_" .. tostring(math.random(100000, 999999
 genv.VANTA_HOST = HOST
 genv.VANTA_BOOT_NONCE = nonce
 
-local okNightZ, NightZ = pcall(function()
-    return loadstring(fetch(HOST .. "nightz_uilibrary.lua?v=" .. nonce))()
+-- Lucide icon map used by VoidWind's sidebar, chevrons and toasts.
+local icons = nil
+do
+    local okIcons, loaded = pcall(function()
+        return loadstring(fetch(HOST .. VW_DIR .. "Icons.lua?v=" .. nonce))()
+    end)
+    if okIcons and type(loaded) == "table" then
+        icons = loaded
+    end
+end
+genv.__VW_ICONS = icons
+
+-- A fresh VoidWind chunk unloads any previous getgenv().VoidWindLib itself;
+-- clear the stale handle after the boot-level unload so it cannot interfere.
+pcall(function()
+    genv.VoidWindLib = nil
 end)
 
-if not okNightZ or type(NightZ) ~= "table" or type(NightZ.CreateWindow) ~= "function" then
-    error("[VOIDWARE] failed to load NightZ front end: " .. tostring(NightZ))
+local okVW, VoidWind = pcall(function()
+    return loadstring(fetch(HOST .. VW_DIR .. "VoidWind.lua?v=" .. nonce))()
+end)
+
+if not okVW or type(VoidWind) ~= "table" or type(VoidWind.CreateWindow) ~= "function" then
+    error("[VOIDWARE] failed to load VoidWind front end: " .. tostring(VoidWind))
 end
 
 genv.__VOIDWARE = {
     Host = HOST,
     Nonce = nonce,
-    NightZ = NightZ,
+    VoidWind = VoidWind,
+    Icons = icons,
     Version = VERSION,
     Unloaded = false,
     Cleanups = {},
