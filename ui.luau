@@ -407,9 +407,8 @@ local function __buildUi()
             }
             if raw.Row then
                 raw.Row.Name = "Button"
-                -- The real click target is the TextButton inside the row; wiring/harness
-                -- also treat handle.Row as the clickable object, so forward row clicks too.
-                raw.Row.MouseButton1Click:Connect(run)
+                -- The real click target is the TextButton inside the row (a Frame
+                -- has no MouseButton1Click); handle.Button exposes it for callers.
             end
 
             function handle:SetText(text)
