@@ -1,3 +1,23 @@
+-- Vanta 1.4.5 returns nil from game:GetService(name) inside script chunks
+-- (the sandbox replaces DataModel.GetService), while direct service access
+-- (game.Players, game.RunService, ...) works. Resolve direct properties first
+-- and fall back to GetService for classic executors and the offline harness.
+local function __vantaSvc(name)
+    local okDirect, inst = pcall(function()
+        return game[name]
+    end)
+    if okDirect and inst ~= nil then
+        return inst
+    end
+    local okGet, service = pcall(function()
+        return game:GetService(name)
+    end)
+    if okGet then
+        return service
+    end
+    return nil
+end
+
 -- Recovered Luau source by ZeroVector
 local v, tbl
 -- VOIDWARE: unload support. __vantaAlive() is a per-load closure capturing this
@@ -101,7 +121,7 @@ do
             end
 
             pcall(function()
-                local char = game:GetService("Players").LocalPlayer.Character
+                local char = __vantaSvc("Players").LocalPlayer.Character
                 if char then
                     local hum = char:FindFirstChildOfClass("Humanoid")
                     if hum then
@@ -125,7 +145,7 @@ do
             end)
 
             pcall(function()
-                local lighting = game:GetService("Lighting")
+                local lighting = __vantaSvc("Lighting")
                 local fx = lighting:FindFirstChild("VantaRTXColor")
                 if fx then
                     fx:Destroy()
@@ -193,7 +213,7 @@ do
         Callback = function()
             setclipboard("https://discord.gg/vez9CuaPGN")
 
-            game:GetService("StarterGui"):SetCore("SendNotification", {
+            __vantaSvc("StarterGui"):SetCore("SendNotification", {
                 Title = "Discord Community",
                 Text = "Link discord copied successfully!",
                 Duration = 5,
@@ -252,7 +272,7 @@ do
     spawn(function()
         while __vantaAlive() and (task.wait(1)) do
             pcall(function()
-                local kitsuneIsland = game:GetService("Workspace").Map:FindFirstChild("KitsuneIsland")
+                local kitsuneIsland = __vantaSvc("Workspace").Map:FindFirstChild("KitsuneIsland")
                 local status = kitsuneIsland and "✅" or "❌"
 
                 if status ~= str2 then
@@ -306,8 +326,8 @@ do
     spawn(function()
         while __vantaAlive() and (wait(1)) do
             pcall(function()
-                local ripIndraTrueForm = game:GetService("ReplicatedStorage"):FindFirstChild("rip_indra True Form")
-                local status = (ripIndraTrueForm or game:GetService("Workspace").Enemies:FindFirstChild("rip_indra")) and "✅" or "❌"
+                local ripIndraTrueForm = __vantaSvc("ReplicatedStorage"):FindFirstChild("rip_indra True Form")
+                local status = (ripIndraTrueForm or __vantaSvc("Workspace").Enemies:FindFirstChild("rip_indra")) and "✅" or "❌"
 
                 if status ~= str5 then
                     v7:SetDesc("Status: " .. status)
@@ -324,8 +344,8 @@ do
     spawn(function()
         while __vantaAlive() and (wait(1)) do
             pcall(function()
-                local doughKing = game:GetService("ReplicatedStorage"):FindFirstChild("Dough King")
-                local status = (doughKing or game:GetService("Workspace").Enemies:FindFirstChild("Dough King")) and "✅" or "❌"
+                local doughKing = __vantaSvc("ReplicatedStorage"):FindFirstChild("Dough King")
+                local status = (doughKing or __vantaSvc("Workspace").Enemies:FindFirstChild("Dough King")) and "✅" or "❌"
 
                 if status ~= str6 then
                     v8:SetDesc("Status: " .. status)
@@ -341,7 +361,7 @@ do
     task.spawn(function()
         while __vantaAlive() and (task.wait(1)) do
             pcall(function()
-                local moonTextureId = game:GetService("Lighting").Sky.MoonTextureId
+                local moonTextureId = __vantaSvc("Lighting").Sky.MoonTextureId
                 local str7 = "Moon: 0/5"
 
                 if moonTextureId == "http://www.roblox.com/asset/?id=9709149431" then
@@ -388,7 +408,7 @@ do
     spawn(function()
         while __vantaAlive() and (wait(1)) do
             local ok, result = pcall(function()
-                return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("CakePrinceSpawner")
+                return __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("CakePrinceSpawner")
             end)
 
             local str7 = "Cake Prince: ✅"
@@ -407,7 +427,7 @@ do
     spawn(function()
         while __vantaAlive() and (wait(1)) do
             pcall(function()
-                local response = game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Check")
+                local response = __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Check")
                 Bone_:SetDesc("You Have: " .. tostring(response) .. " Bones")
             end)
         end
@@ -542,7 +562,7 @@ do
             _G.AutoChestBP = autoChestBP
 
             if autoChestBP then
-                local localPlayer = game:GetService("Players").LocalPlayer
+                local localPlayer = __vantaSvc("Players").LocalPlayer
                 local flag = false
                 local tbl2 = {}
                 local flag2 = true
@@ -820,8 +840,8 @@ do
 
     spawn(function()
         while __vantaAlive() and (wait(1)) do
-            local diablo = game:GetService("ReplicatedStorage"):FindFirstChild("Diablo")
-            local str7 = (diablo or game:GetService("ReplicatedStorage"):FindFirstChild("Deandre") or game:GetService("ReplicatedStorage"):FindFirstChild("Urban") or game:GetService("Workspace").Enemies:FindFirstChild("Diablo") or game:GetService("Workspace").Enemies:FindFirstChild("Deandre") or game:GetService("Workspace").Enemies:FindFirstChild("Urban")) and "✅" or "❌"
+            local diablo = __vantaSvc("ReplicatedStorage"):FindFirstChild("Diablo")
+            local str7 = (diablo or __vantaSvc("ReplicatedStorage"):FindFirstChild("Deandre") or __vantaSvc("ReplicatedStorage"):FindFirstChild("Urban") or __vantaSvc("Workspace").Enemies:FindFirstChild("Diablo") or __vantaSvc("Workspace").Enemies:FindFirstChild("Deandre") or __vantaSvc("Workspace").Enemies:FindFirstChild("Urban")) and "✅" or "❌"
 
             local ok, result = pcall(function()
                 return replicated.Remotes.CommF_:InvokeServer("EliteHunter", "Progress")
@@ -958,7 +978,7 @@ do
     spawn(function()
         while __vantaAlive() and (wait(1)) do
             pcall(function()
-                local response = game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Check")
+                local response = __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Check")
                 Bones:SetDesc("Bones : " .. tostring(response))
             end)
         end
@@ -1325,7 +1345,7 @@ do
 
             if set then
                 pcall(function()
-                    game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("SetSpawnPoint")
+                    __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("SetSpawnPoint")
                 end)
             end
         end,
@@ -1434,14 +1454,14 @@ do
         Default = true,
         Callback = function(arg)
             if arg then
-                local VirtualUser = game:GetService("VirtualUser")
+                local VirtualUser = __vantaSvc("VirtualUser")
 
                 repeat
                     wait()
                 until (game:IsLoaded()) or not __vantaAlive()
                 if not __vantaAlive() then return end
 
-                game:GetService("Players").LocalPlayer.Idled:Connect(function()
+                __vantaSvc("Players").LocalPlayer.Idled:Connect(function()
                     if not __vantaAlive() then return end
                     VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
                     wait(1)
@@ -2224,7 +2244,7 @@ do
     tbl.SeaEvent:AddButton({
         Name = "Remove Lighting Effect",
         Callback = function()
-            game:GetService("Lighting").BaseAtmosphere:Destroy()
+            __vantaSvc("Lighting").BaseAtmosphere:Destroy()
         end,
     })
 
@@ -2236,13 +2256,13 @@ do
         end,
     })
 
-    game:GetService("RunService").RenderStepped:Connect(function()
+    __vantaSvc("RunService").RenderStepped:Connect(function()
         if not __vantaAlive() then return end
         if getgenv().SpeedBoat then
-            local localPlayer = game:GetService("Players").LocalPlayer
+            local localPlayer = __vantaSvc("Players").LocalPlayer
 
             if localPlayer.Character and localPlayer.Character:FindFirstChild("Humanoid") and localPlayer.Character.Humanoid.Sit then
-                for k, child in pairs(game:GetService("Workspace").Boats:GetChildren()) do
+                for k, child in pairs(__vantaSvc("Workspace").Boats:GetChildren()) do
                     local vehicleSeat = child:FindFirstChildWhichIsA("VehicleSeat")
 
                     if vehicleSeat then
@@ -2400,7 +2420,7 @@ do
         Name = "Craft SharkTooth",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "SharkTooth"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "SharkTooth"}))
         end,
     })
 
@@ -2408,7 +2428,7 @@ do
         Name = "Craft TerrorJaw",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "TerrorJaw"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "TerrorJaw"}))
         end,
     })
 
@@ -2416,7 +2436,7 @@ do
         Name = "Craft SharkAnchor",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "SharkAnchor"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "SharkAnchor"}))
         end,
     })
 
@@ -2424,7 +2444,7 @@ do
         Name = "Craft LeviathanCrown",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "LeviathanCrown"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "LeviathanCrown"}))
         end,
     })
 
@@ -2432,7 +2452,7 @@ do
         Name = "Craft LeviathanShield",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "LeviathanShield"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "LeviathanShield"}))
         end,
     })
 
@@ -2440,7 +2460,7 @@ do
         Name = "Craft LeviathanBoat",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "LeviathanBoat"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "LeviathanBoat"}))
         end,
     })
 
@@ -2448,7 +2468,7 @@ do
         Name = "Craft LegendaryScroll",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "LegendaryScroll"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "LegendaryScroll"}))
         end,
     })
 
@@ -2456,7 +2476,7 @@ do
         Name = "Craft MythicalScroll",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "MythicalScroll"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "MythicalScroll"}))
         end,
     })
 
@@ -2564,7 +2584,7 @@ do
     tbl.SeaEvent:AddButton({
         Name = "Buy Spy",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("InfoLeviathan", "2")
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("InfoLeviathan", "2")
         end,
     })
 
@@ -2600,7 +2620,7 @@ do
     tbl.Prehistoric:AddButton({
         Name = "Teleport To Dragon Dojo",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(5661.5322265625, 1013.0907592773438, -334.9649963378906))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(5661.5322265625, 1013.0907592773438, -334.9649963378906))
             _tp(CFrame.new(5814.42724609375, 1208.3267822265625, 884.5785522460938))
         end,
     })
@@ -2732,7 +2752,7 @@ do
         Name = "Craft Dragonheart",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "Dragonheart"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "Dragonheart"}))
         end,
     })
 
@@ -2740,21 +2760,21 @@ do
         Name = "Craft Dragonstorm",
         Description = "",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "Dragonstorm"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "Dragonstorm"}))
         end,
     })
 
     tbl.Prehistoric:AddButton({
         Name = "Craft Dino Hood",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "DinoHood"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "DinoHood"}))
         end,
     })
 
     tbl.Prehistoric:AddButton({
         Name = "Craft T-Rex Skull",
         Callback = function()
-            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "TRexSkull"}))
+            __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"CraftItem", "Craft", "TRexSkull"}))
         end,
     })
 
@@ -2775,7 +2795,7 @@ do
     tbl.Prehistoric:AddButton({
         Name = "Craft Volcanic Magnet",
         Callback = function()
-            game:GetService("ReplicatedStorage").Modules.Net["RF/Craft"]:InvokeServer("PossibleHardcode", "Volcanic Magnet")
+            __vantaSvc("ReplicatedStorage").Modules.Net["RF/Craft"]:InvokeServer("PossibleHardcode", "Volcanic Magnet")
         end,
     })
 
@@ -3109,7 +3129,7 @@ do
         Name = "Teleport to Temple of Time",
         Description = "",
         Callback = function()
-            local localPlayer = game:GetService("Players").LocalPlayer
+            local localPlayer = __vantaSvc("Players").LocalPlayer
             local character = localPlayer.Character
             local humanoidRootPart = character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
 
@@ -3117,8 +3137,8 @@ do
                 humanoidRootPart.CFrame = CFrame.new(28286.35546875, 14895.3017578125, 102.62469482421875)
             end
 
-            if not game:GetService("Workspace").Map:FindFirstChild("Temple of Time") and World3 then
-                local mapStash = game:GetService("ReplicatedStorage"):FindFirstChild("MapStash")
+            if not __vantaSvc("Workspace").Map:FindFirstChild("Temple of Time") and World3 then
+                local mapStash = __vantaSvc("ReplicatedStorage"):FindFirstChild("MapStash")
 
                 if mapStash and mapStash:FindFirstChild("Temple of Time") then
                     mapStash["Temple of Time"].Parent = workspace.Map
@@ -3131,7 +3151,7 @@ do
         Name = "Teleport to Ancient One",
         Description = "",
         Callback = function()
-            local localPlayer = game:GetService("Players").LocalPlayer
+            local localPlayer = __vantaSvc("Players").LocalPlayer
             local character = localPlayer.Character
             local humanoidRootPart = character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
 
@@ -3139,8 +3159,8 @@ do
                 humanoidRootPart.CFrame = CFrame.new(28286.35546875, 14895.3017578125, 102.62469482421875)
             end
 
-            if not game:GetService("Workspace").Map:FindFirstChild("Temple of Time") and World3 then
-                local mapStash = game:GetService("ReplicatedStorage"):FindFirstChild("MapStash")
+            if not __vantaSvc("Workspace").Map:FindFirstChild("Temple of Time") and World3 then
+                local mapStash = __vantaSvc("ReplicatedStorage"):FindFirstChild("MapStash")
 
                 if mapStash and mapStash:FindFirstChild("Temple of Time") then
                     mapStash["Temple of Time"].Parent = workspace.Map
@@ -3156,7 +3176,7 @@ do
         Name = "Teleport to Ancient Clock",
         Description = "",
         Callback = function()
-            local localPlayer = game:GetService("Players").LocalPlayer
+            local localPlayer = __vantaSvc("Players").LocalPlayer
             local character = localPlayer.Character
             local humanoidRootPart = character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
             local cframe = CFrame.new(28286.35546875, 14895.3017578125, 102.62469482421875)
@@ -3171,7 +3191,7 @@ do
             end)
 
             if not workspace.Map:FindFirstChild("Temple of Time") and World3 then
-                local mapStash = game:GetService("ReplicatedStorage"):FindFirstChild("MapStash")
+                local mapStash = __vantaSvc("ReplicatedStorage"):FindFirstChild("MapStash")
 
                 if mapStash and mapStash:FindFirstChild("Temple of Time") then
                     mapStash["Temple of Time"].Parent = workspace.Map
@@ -3355,7 +3375,7 @@ do
                     if not __vantaAlive() then return end
                 end)
             else
-                for i, v150 in ipairs(game:GetService("CollectionService"):GetTagged("_ChestTagged")) do
+                for i, v150 in ipairs(__vantaSvc("CollectionService"):GetTagged("_ChestTagged")) do
                     local chestEspAttachment = v150:FindFirstChild("ChestEspAttachment")
 
                     if chestEspAttachment then
@@ -3934,7 +3954,7 @@ do
     spawn(function()
         while __vantaAlive() and (wait(Sec)) do
             pcall(function()
-                local n = #game:GetService("Players"):GetPlayers()
+                local n = #__vantaSvc("Players"):GetPlayers()
 
                 if n == 12 then
                     v163:SetDesc("All Players : " .. n .. " / 12 [Max]")
@@ -4037,7 +4057,7 @@ do
         Description = "",
         Callback = function()
             pcall(function()
-                game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("PlayerHunter")
+                __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("PlayerHunter")
             end)
         end,
     })
@@ -4195,9 +4215,9 @@ do
 
     do
         -- Vanta: combo macro recorder (clean port of HYPE's macro concept)
-        local vantaMacroUIS = game:GetService("UserInputService")
-        local vantaMacroVim = game:GetService("VirtualInputManager")
-        local vantaMacroHttp = game:GetService("HttpService")
+        local vantaMacroUIS = __vantaSvc("UserInputService")
+        local vantaMacroVim = __vantaSvc("VirtualInputManager")
+        local vantaMacroHttp = __vantaSvc("HttpService")
 
         local function vantaMacroPick(name, direct)
             local ok, fn = pcall(function()
@@ -5064,7 +5084,7 @@ do
             until ((result.HumanoidRootPart.Position - vector).Magnitude < 1) or not __vantaAlive()
             if not __vantaAlive() then return end
 
-            game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack({{NPC = "Dragon Wizard", Command = "DragonRace"}}))
+            __vantaSvc("ReplicatedStorage").Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack({{NPC = "Dragon Wizard", Command = "DragonRace"}}))
         end,
     })
 
@@ -5202,7 +5222,7 @@ do
                 "krazydares",
             }
 
-            local ReplicatedStorage = game:GetService("ReplicatedStorage")
+            local ReplicatedStorage = __vantaSvc("ReplicatedStorage")
             local redeem = ReplicatedStorage:WaitForChild("Remotes"):FindFirstChild("Redeem")
             if not redeem then
                 return
@@ -5226,7 +5246,7 @@ do
         Name = "Rejoin Server",
         Description = "",
         Callback = function()
-            game:GetService("TeleportService"):Teleport(game.PlaceId, game.Players.LocalPlayer)
+            __vantaSvc("TeleportService"):Teleport(game.PlaceId, game.Players.LocalPlayer)
         end,
     })
 
@@ -5235,10 +5255,10 @@ do
         Description = "",
         Callback = function()
             task.spawn(function()
-                local HttpService = game:GetService("HttpService")
-                local TeleportService = game:GetService("TeleportService")
+                local HttpService = __vantaSvc("HttpService")
+                local TeleportService = __vantaSvc("TeleportService")
                 local placeId = game.PlaceId
-                local Players = game:GetService("Players")
+                local Players = __vantaSvc("Players")
 
                 local ok, result = pcall(function()
                     local response = game:HttpGet("https://games.roblox.com/v1/games/" .. placeId .. "/servers/Public?sortOrder=Asc&limit=100")
@@ -5268,8 +5288,8 @@ do
         Name = "Hop to Lowest Players",
         Description = "",
         Callback = function()
-            game:GetService("HttpService")
-            local TeleportService = game:GetService("TeleportService")
+            __vantaSvc("HttpService")
+            local TeleportService = __vantaSvc("TeleportService")
             local placeId = game.PlaceId
             local str7 = "https://games.roblox.com/v1/games/" .. placeId .. "/servers/Public?sortOrder=Asc&limit=100"
             local nextPageCursor = nil
@@ -5290,9 +5310,9 @@ do
         Name = "Hop to Lowest Pings Server",
         Description = "",
         Callback = function()
-            game:GetService("HttpService")
-            local TeleportService = game:GetService("TeleportService")
-            local Stats = game:GetService("Stats")
+            __vantaSvc("HttpService")
+            local TeleportService = __vantaSvc("TeleportService")
+            local Stats = __vantaSvc("Stats")
             local placeId = game.PlaceId
             local v170 = fetchServersData(placeId, 100)
             if not v170 then
@@ -5358,7 +5378,7 @@ do
         Name = "Teleport Job ID",
         Callback = function()
             if getgenv().Job and getgenv().Job ~= "" then
-                game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, getgenv().Job, game.Players.LocalPlayer)
+                __vantaSvc("TeleportService"):TeleportToPlaceInstance(game.PlaceId, getgenv().Job, game.Players.LocalPlayer)
             end
         end,
     })
@@ -5398,9 +5418,9 @@ do
             _G.Rechat = rechat
 
             if _G.Rechat == true then
-                game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
+                __vantaSvc("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
             else
-                game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true)
+                __vantaSvc("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true)
             end
         end,
     })
@@ -5416,9 +5436,9 @@ local v2 = tbl.Misc:AddToggle({
         ReLeader = arg
 
         if ReLeader == true then
-            game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+            __vantaSvc("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
         elseif ReLeader == false then
-            game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
+            __vantaSvc("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
         end
     end,
 })
@@ -5548,7 +5568,7 @@ tbl.Misc:AddButton({
 
 do
     -- Vanta: FPS cap controls (clean port of HYPE's FPS cap / unlock / background FPS)
-    local vantaFpsUIS = game:GetService("UserInputService")
+    local vantaFpsUIS = __vantaSvc("UserInputService")
 
     local function vantaFpsPick(name, direct)
         local ok, fn = pcall(function()
@@ -5858,9 +5878,9 @@ local v9 = tbl.Misc:AddToggle({
         _G.WalkWater_Part = walkWaterPart
 
         if _G.WalkWater_Part then
-            game:GetService("Workspace").Map["WaterBase-Plane"].Size = Vector3.new(1000, 112, 1000)
+            __vantaSvc("Workspace").Map["WaterBase-Plane"].Size = Vector3.new(1000, 112, 1000)
         else
-            game:GetService("Workspace").Map["WaterBase-Plane"].Size = Vector3.new(1000, 80, 1000)
+            __vantaSvc("Workspace").Map["WaterBase-Plane"].Size = Vector3.new(1000, 80, 1000)
         end
     end,
 })
@@ -5885,7 +5905,7 @@ VantaSendWebhook = function(title, text)
     if not url or url == "" then
         return false
     end
-    local httpService = game:GetService("HttpService")
+    local httpService = __vantaSvc("HttpService")
     local okCall = pcall(function()
         request({
             Url = url,

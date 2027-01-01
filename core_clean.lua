@@ -1,6 +1,26 @@
 -- Recovered Luau source by ZeroVector
 -- Vanta: generation token. Only the newest core load may drive teleports,
 -- attacks and loops; older copies left behind by a hot reload go inert.
+-- Vanta 1.4.5 returns nil from game:GetService(name) inside script chunks
+-- (the sandbox replaces DataModel.GetService), while direct service access
+-- (game.Players, game.RunService, ...) works. Resolve direct properties first
+-- and fall back to GetService for classic executors and the offline harness.
+local function __vantaSvc(name)
+    local okDirect, inst = pcall(function()
+        return game[name]
+    end)
+    if okDirect and inst ~= nil then
+        return inst
+    end
+    local okGet, service = pcall(function()
+        return game:GetService(name)
+    end)
+    if okGet then
+        return service
+    end
+    return nil
+end
+
 local VantaCoreToken = {}
 getgenv().VantaCoreToken = VantaCoreToken
 local function VantaCoreOwned()
@@ -32,7 +52,7 @@ local function __store_list(t, start, ...)
     end
 end
 
-local UserInputService = game:GetService("UserInputService")
+local UserInputService = __vantaSvc("UserInputService")
 local v = FARM_RANGE
 local n = v or 300
 FARM_RANGE = n
@@ -40,7 +60,7 @@ local v2 = Range
 local n2 = v2 or 100
 Range = n2
 local v3 = ply
-local Players = v3 or game:GetService("Players")
+local Players = v3 or __vantaSvc("Players")
 ply = Players
 local v4 = Core
 local tbl = v4 or {}
@@ -51,24 +71,24 @@ plr = ply.LocalPlayer
 local character = plr.Character
 local humanoidRootPart = character and plr.Character:FindFirstChild("HumanoidRootPart")
 Root = humanoidRootPart
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ReplicatedStorage = __vantaSvc("ReplicatedStorage")
 replicated = ReplicatedStorage
 Lv = game.Players.LocalPlayer.Data.Level.Value
-local TeleportService_ = game:GetService("TeleportService")
+local TeleportService_ = __vantaSvc("TeleportService")
 TeleportService = TeleportService_
-local TweenService = game:GetService("TweenService")
+local TweenService = __vantaSvc("TweenService")
 TW = TweenService
-local Lighting_ = game:GetService("Lighting")
+local Lighting_ = __vantaSvc("Lighting")
 Lighting = Lighting_
 Enemies = workspace.Enemies
-local VirtualInputManager = game:GetService("VirtualInputManager")
+local VirtualInputManager = __vantaSvc("VirtualInputManager")
 vim1 = VirtualInputManager
-local VirtualUser = game:GetService("VirtualUser")
+local VirtualUser = __vantaSvc("VirtualUser")
 vim2 = VirtualUser
 TeamSelf = plr.Team
-local RunService = game:GetService("RunService")
+local RunService = __vantaSvc("RunService")
 RunSer = RunService
-local Stats_ = game:GetService("Stats")
+local Stats_ = __vantaSvc("Stats")
 Stats = Stats_
 local character2 = plr.Character
 local n3 = character2 and plr.Character:FindFirstChild("Energy") and plr.Character.Energy.Value or 100
@@ -94,16 +114,16 @@ Sec = 0.1
 ClickState = 0
 Num_self = 25
 
-for k, player in pairs(game:GetService("Players"):GetPlayers()) do
+for k, player in pairs(__vantaSvc("Players"):GetPlayers()) do
     table.insert(PlrList, player.Name)
 end
 
-game:GetService("Players").PlayerAdded:Connect(function(player)
+__vantaSvc("Players").PlayerAdded:Connect(function(player)
     if not __vantaAlive() then return end
     table.insert(PlrList, player.Name)
 end)
 
-game:GetService("Players").PlayerRemoving:Connect(function(player)
+__vantaSvc("Players").PlayerRemoving:Connect(function(player)
     if not __vantaAlive() then return end
     local v5 = table.find(PlrList, player.Name)
 
@@ -781,7 +801,7 @@ VantaBringLoop = function()
     end
     state.running = true
     task.spawn(function()
-        local rs = game:GetService("RunService")
+        local rs = __vantaSvc("RunService")
         while __vantaAlive() and (VantaCoreOwned()) do
             state.running = true
             if not VantaBringEnabled() then
@@ -1835,10 +1855,10 @@ task.spawn(function()
     if not __vantaAlive() then return end
 end)
 
-local ReplicatedStorage2 = game:GetService("ReplicatedStorage")
-game:GetService("TweenService")
-game:GetService("RunService")
-local localPlayer = game:GetService("Players").LocalPlayer
+local ReplicatedStorage2 = __vantaSvc("ReplicatedStorage")
+__vantaSvc("TweenService")
+__vantaSvc("RunService")
+local localPlayer = __vantaSvc("Players").LocalPlayer
 local flag4 = game.PlaceId == 2753915549 or game.PlaceId == 85211729168715
 sea1 = flag4
 local flag5 = game.PlaceId == 4442272183 or game.PlaceId == 79091703265657
@@ -2365,7 +2385,7 @@ _tp = function(arg)
     end
 
     local tweenInfo = TweenInfo.new(magnitude / flag8, Enum.EasingStyle.Linear)
-    local tween2 = game:GetService("TweenService"):Create(part, tweenInfo, {CFrame = CFrame.new(cframe3.Position)})
+    local tween2 = __vantaSvc("TweenService"):Create(part, tweenInfo, {CFrame = CFrame.new(cframe3.Position)})
     tbl6.Tween = tween2
     tbl6.Target = cframe3.Position
     tween2:Play()
@@ -2820,8 +2840,8 @@ QuestBeta = function()
     }
 end
 
-local Quests = require(game:GetService("ReplicatedStorage"):WaitForChild("Quests"))
-local GuideModule = require(game:GetService("ReplicatedStorage"):WaitForChild("GuideModule"))
+local Quests = require(__vantaSvc("ReplicatedStorage"):WaitForChild("Quests"))
+local GuideModule = require(__vantaSvc("ReplicatedStorage"):WaitForChild("GuideModule"))
 local tbl8 = {"MarineQuest", "BartiloQuest", "CitizenQuest", "Trainees"}
 
 CheckSea = function(arg)
@@ -3367,7 +3387,7 @@ alreadyTeleported = false
 teleporting = false
 
 local ok, result = pcall(function()
-    return require(game:GetService("ReplicatedStorage"):WaitForChild("GuideModule", 10):WaitForChild("GuideData", 10))
+    return require(__vantaSvc("ReplicatedStorage"):WaitForChild("GuideModule", 10):WaitForChild("GuideData", 10))
 end)
 
 local v7 = result
@@ -3665,8 +3685,8 @@ BFAcceptQuest = function(arg, arg2, arg3)
     if CheckHasQuest(arg3) then
         return true
     end
-    local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-    local commF = remotes and game:GetService("ReplicatedStorage").Remotes:FindFirstChild("CommF_")
+    local remotes = __vantaSvc("ReplicatedStorage"):FindFirstChild("Remotes")
+    local commF = remotes and __vantaSvc("ReplicatedStorage").Remotes:FindFirstChild("CommF_")
     if not commF then
         return false
     end
@@ -3888,8 +3908,8 @@ task.spawn(function()
     while __vantaAlive() and (task.wait(Sec)) do
         if _G.AutoFarmChest then
             pcall(function()
-                local CollectionService = game:GetService("CollectionService")
-                local localPlayer2 = game:GetService("Players").LocalPlayer
+                local CollectionService = __vantaSvc("CollectionService")
+                local localPlayer2 = __vantaSvc("Players").LocalPlayer
                 local character3 = localPlayer2.Character
                 local result2 = character3 or localPlayer2.CharacterAdded:Wait()
                 if not result2 then
@@ -3954,8 +3974,8 @@ task.spawn(function()
                 n10 = 2
             end
         elseif n10 == 4 then
-            CollectionService = game:GetService("CollectionService")
-            localPlayer2 = game:GetService("Players").LocalPlayer
+            CollectionService = __vantaSvc("CollectionService")
+            localPlayer2 = __vantaSvc("Players").LocalPlayer
             tagged = CollectionService:GetTagged("BerryBush")
             n4 = 0
             n5 = #tagged + 0
@@ -4093,8 +4113,8 @@ task.spawn(function()
                 n13 = 2
             end
         elseif n13 == 4 then
-            CollectionService = game:GetService("CollectionService")
-            localPlayer2 = game:GetService("Players").LocalPlayer
+            CollectionService = __vantaSvc("CollectionService")
+            localPlayer2 = __vantaSvc("Players").LocalPlayer
             tagged = CollectionService:GetTagged("BerryBush")
 
             if #tagged == 0 then
@@ -4208,12 +4228,12 @@ task.spawn(function()
             n7 = v15
             n13 = 6
         elseif n13 == 19 then
-            TeleportService_2 = game:GetService("TeleportService")
+            TeleportService_2 = __vantaSvc("TeleportService")
             tbl9 = {}
 
             if pcall(function()
                 n6 = 421777988
-                tbl9 = game:GetService("HttpService"):JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
+                tbl9 = __vantaSvc("HttpService"):JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
             end) and tbl9.data then
                 n13 = 20
             else
@@ -4258,13 +4278,13 @@ task.spawn(function()
 
                 while __vantaAlive() do
                     if n4 == 1 then
-                        if game:GetService("Workspace").Enemies:FindFirstChild(getgenv().SelectMob) then
+                        if __vantaSvc("Workspace").Enemies:FindFirstChild(getgenv().SelectMob) then
                             n4 = 2
                         else
                             n4 = 6
                         end
                     elseif n4 == 2 then
-                        v8, v9, v10 = pairs(game:GetService("Workspace").Enemies:GetChildren())
+                        v8, v9, v10 = pairs(__vantaSvc("Workspace").Enemies:GetChildren())
                         v11 = v10
                         n4 = 3
                     elseif n4 == 3 then
@@ -4284,7 +4304,7 @@ task.spawn(function()
                             n4 = 3
                         end
                     elseif n4 == 5 then
-                        game:GetService("RunService").Heartbeat:Wait()
+                        __vantaSvc("RunService").Heartbeat:Wait()
                         Attack.Kill(v13, _G.AutoKillMob)
 
                         if _G.AutoKillMob and v13.Parent and v13.Humanoid.Health > 0 then
@@ -4717,8 +4737,8 @@ task.spawn(function()
 end)
 
 HopServer = function()
-    local HttpService = game:GetService("HttpService")
-    local TeleportService_2 = game:GetService("TeleportService")
+    local HttpService = __vantaSvc("HttpService")
+    local TeleportService_2 = __vantaSvc("TeleportService")
     local placeId = game.PlaceId
     local str = ""
     local flag7 = false
@@ -5636,7 +5656,7 @@ task.spawn(function()
 end)
 
 sendSkillKey = function(arg)
-    local VirtualInputManager2 = game:GetService("VirtualInputManager")
+    local VirtualInputManager2 = __vantaSvc("VirtualInputManager")
     VirtualInputManager2:SendKeyEvent(true, arg, false, game)
     task.wait(0.05)
     VirtualInputManager2:SendKeyEvent(false, arg, false, game)
@@ -5740,7 +5760,7 @@ task.spawn(function()
     end
 
     handleEnemySpawns = function()
-        for k, child in pairs(game:GetService("Workspace")._WorldOrigin.EnemySpawns:GetChildren()) do
+        for k, child in pairs(__vantaSvc("Workspace")._WorldOrigin.EnemySpawns:GetChildren()) do
             for i, v10 in ipairs(MMon) do
                 if string.find(child.Name, v10) and (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - child.Position).Magnitude >= 10 then
                     _tp(child.CFrame * Pos)
@@ -6676,7 +6696,7 @@ task.spawn(function()
                         syn.queue_on_teleport("loadstring(game:HttpGet('https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/loader.lua'))()")
                     end
 
-                    game:GetService("TeleportService"):Teleport(game.PlaceId, game.Players.LocalPlayer)
+                    __vantaSvc("TeleportService"):Teleport(game.PlaceId, game.Players.LocalPlayer)
                 end
             end)
         end
@@ -6703,7 +6723,7 @@ spawn(function()
     while __vantaAlive() and (wait()) do
         if getgenv().Observation then
             pcall(function()
-                game:GetService("ReplicatedStorage").Remotes.CommE:FireServer("Ken", true)
+                __vantaSvc("ReplicatedStorage").Remotes.CommE:FireServer("Ken", true)
             end)
         end
     end
@@ -6837,7 +6857,7 @@ end)
 
 spawn(function()
     pcall(function()
-        game:GetService("RunService").Stepped:Connect(function()
+        __vantaSvc("RunService").Stepped:Connect(function()
             if not __vantaAlive() then return end
             if getgenv().NoClip then
                 for k, descendant in pairs(game.Players.LocalPlayer.Character:GetDescendants()) do
@@ -6984,7 +7004,7 @@ FindCastTarget = function(arg, arg2, arg3)
 
         if v16 or v17.Y < v11 then
             local vector = Vector3.new(v15.X, math.max(v17.Y, v11), v15.Z)
-            local flag7 = v16 and game:GetService("CollectionService"):HasTag(v16, Config.WATER_BODY_TAG) or vector.Y <= v11
+            local flag7 = v16 and __vantaSvc("CollectionService"):HasTag(v16, Config.WATER_BODY_TAG) or vector.Y <= v11
             if not flag7 then
                 continue
             end
@@ -8056,7 +8076,7 @@ spawn(function()
                     QuestYama_1 = false
                     QuestYama_2 = true
                     QuestYama_3 = false
-                    v40, v41, v42 = pairs(game:GetService("Players").LocalPlayer.QuestHaze:GetChildren())
+                    v40, v41, v42 = pairs(__vantaSvc("Players").LocalPlayer.QuestHaze:GetChildren())
                     v43 = v42
                     v44 = v40
                     v45 = v41
@@ -8624,13 +8644,13 @@ spawn(function()
                     wait()
                     _tp(CFrame.new(-4602.5107421875, 16.446542739868164, -2880.998046875))
 
-                    if (CFrame.new(-4602.5107421875, 16.446542739868164, -2880.998046875).Position - game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 3 and _G.CDK_TS and tonumber(CDKProgress().Good) ~= 1 then
+                    if (CFrame.new(-4602.5107421875, 16.446542739868164, -2880.998046875).Position - __vantaSvc("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 3 and _G.CDK_TS and tonumber(CDKProgress().Good) ~= 1 then
                         n4 = 49
                     else
                         n4 = 50
                     end
                 elseif n4 == 50 then
-                    if (CFrame.new(-4602.5107421875, 16.446542739868164, -2880.998046875).Position - game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10 then
+                    if (CFrame.new(-4602.5107421875, 16.446542739868164, -2880.998046875).Position - __vantaSvc("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10 then
                         n4 = 51
                     else
                         n4 = 52
@@ -8648,13 +8668,13 @@ spawn(function()
                     wait()
                     _tp(CFrame.new(4001.185302734375, 10.089399337768555, -2654.86328125))
 
-                    if (CFrame.new(4001.185302734375, 10.089399337768555, -2654.86328125).Position - game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 3 and _G.CDK_TS and tonumber(CDKProgress().Good) ~= 1 then
+                    if (CFrame.new(4001.185302734375, 10.089399337768555, -2654.86328125).Position - __vantaSvc("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 3 and _G.CDK_TS and tonumber(CDKProgress().Good) ~= 1 then
                         n4 = 53
                     else
                         n4 = 54
                     end
                 elseif n4 == 54 then
-                    if (CFrame.new(4001.185302734375, 10.089399337768555, -2654.86328125).Position - game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10 then
+                    if (CFrame.new(4001.185302734375, 10.089399337768555, -2654.86328125).Position - __vantaSvc("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10 then
                         n4 = 55
                     else
                         n4 = 56
@@ -8672,13 +8692,13 @@ spawn(function()
                     wait()
                     _tp(CFrame.new(-9530.763671875, 7.245208740234375, -8375.5087890625))
 
-                    if (CFrame.new(-9530.763671875, 7.245208740234375, -8375.5087890625).Position - game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 3 and _G.CDK_TS and tonumber(CDKProgress().Good) ~= 1 then
+                    if (CFrame.new(-9530.763671875, 7.245208740234375, -8375.5087890625).Position - __vantaSvc("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 3 and _G.CDK_TS and tonumber(CDKProgress().Good) ~= 1 then
                         n4 = 57
                     else
                         n4 = 58
                     end
                 elseif n4 == 58 then
-                    if (CFrame.new(-9530.763671875, 7.245208740234375, -8375.5087890625).Position - game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10 then
+                    if (CFrame.new(-9530.763671875, 7.245208740234375, -8375.5087890625).Position - __vantaSvc("Players").LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10 then
                         n4 = 59
                     else
                         n4 = 60
@@ -10627,7 +10647,7 @@ spawn(function()
     while __vantaAlive() and (task.wait(0.1)) do
         pcall(function()
             if _G.AutoMysticIsland then
-                for k, child in pairs(game:GetService("Workspace")._WorldOrigin.Locations:GetChildren()) do
+                for k, child in pairs(__vantaSvc("Workspace")._WorldOrigin.Locations:GetChildren()) do
                     if child.Name == "Mirage Island" then
                         topos(child.CFrame * CFrame.new(0, 333, 0))
                     end
@@ -10780,8 +10800,8 @@ spawn(function()
         if _G.FarmChestM then
             pcall(function()
                 if workspace.Map:FindFirstChild("MysticIsland").Chests:FindFirstChild("DiamondChest") or workspace.Map:FindFirstChild("MysticIsland").Chests:FindFirstChild("FragChest") then
-                    local CollectionService = game:GetService("CollectionService")
-                    local localPlayer2 = game:GetService("Players").LocalPlayer
+                    local CollectionService = __vantaSvc("CollectionService")
+                    local localPlayer2 = __vantaSvc("Players").LocalPlayer
                     local character3 = localPlayer2.Character
                     local result2 = character3 or localPlayer2.CharacterAdded:Wait()
                     if not result2 then
@@ -11303,7 +11323,7 @@ spawn(function()
                     task.wait()
 
                     spawn(function()
-                        _tp(CFrame.new(GetSeaBeastTrial().HumanoidRootPart.Position.X, game:GetService("Workspace").Map["WaterBase-Plane"].Position.Y + 300, GetSeaBeastTrial().HumanoidRootPart.Position.Z))
+                        _tp(CFrame.new(GetSeaBeastTrial().HumanoidRootPart.Position.X, __vantaSvc("Workspace").Map["WaterBase-Plane"].Position.Y + 300, GetSeaBeastTrial().HumanoidRootPart.Position.Z))
                     end)
 
                     position = GetSeaBeastTrial().HumanoidRootPart.Position
@@ -11570,11 +11590,11 @@ checkQuesta = function()
     local response = nil
 
     pcall(function()
-        game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Net"):WaitForChild("RF/DragonHunter"):InvokeServer(unpack({{Context = "RequestQuest"}}))
+        __vantaSvc("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Net"):WaitForChild("RF/DragonHunter"):InvokeServer(unpack({{Context = "RequestQuest"}}))
     end)
 
     pcall(function()
-        response = game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Net"):WaitForChild("RF/DragonHunter"):InvokeServer(unpack(tbl15))
+        response = __vantaSvc("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Net"):WaitForChild("RF/DragonHunter"):InvokeServer(unpack(tbl15))
     end)
 
     local flag7 = false
@@ -11608,7 +11628,7 @@ checkQuesta = function()
 end
 
 BackTODoJo = function()
-    for k, child in pairs(game:GetService("Players").LocalPlayer.PlayerGui.Notifications:GetChildren()) do
+    for k, child in pairs(__vantaSvc("Players").LocalPlayer.PlayerGui.Notifications:GetChildren()) do
         if child.Name == "NotificationTemplate" and string.find(child.Text, "Head back to the Dojo to complete more tasks") then
             return true
         end
@@ -12031,7 +12051,7 @@ spawn(function()
 end)
 
 task.spawn(function()
-    local rfCraft = game:GetService("ReplicatedStorage").Modules.Net["RF/Craft"]
+    local rfCraft = __vantaSvc("ReplicatedStorage").Modules.Net["RF/Craft"]
 
     while __vantaAlive() and (task.wait(0.3)) do
         if getgenv().AutoCraftVolcanic then
@@ -12447,7 +12467,7 @@ spawn(function()
     while __vantaAlive() and (wait()) do
         pcall(function()
             if getgenv().AutoPressW and game.Players.LocalPlayer.Character:WaitForChild("Humanoid").Sit == true then
-                game:GetService("VirtualInputManager"):SendKeyEvent(true, "W", false, game)
+                __vantaSvc("VirtualInputManager"):SendKeyEvent(true, "W", false, game)
             end
         end)
     end
@@ -12457,7 +12477,7 @@ end)
 spawn(function()
     while __vantaAlive() and (wait()) do
         pcall(function()
-            for k, child in pairs(game:GetService("Workspace").Boats:GetChildren()) do
+            for k, child in pairs(__vantaSvc("Workspace").Boats:GetChildren()) do
                 for k2, descendant in pairs(child:GetDescendants()) do
                     if descendant:IsA("BasePart") then
                         if not getgenv().NoClipShip and not getgenv().FindPrehistoric then
@@ -12815,7 +12835,7 @@ spawn(function()
                         task.wait()
 
                         spawn(function()
-                            _tp(CFrame.new(v46.HumanoidRootPart.Position.X, game:GetService("Workspace").Map["WaterBase-Plane"].Position.Y + 200, v46.HumanoidRootPart.Position.Z))
+                            _tp(CFrame.new(v46.HumanoidRootPart.Position.X, __vantaSvc("Workspace").Map["WaterBase-Plane"].Position.Y + 200, v46.HumanoidRootPart.Position.Z))
                         end)
 
                         if plr:DistanceFromCharacter(v46.HumanoidRootPart.CFrame.Position) <= 500 then
@@ -12894,7 +12914,7 @@ spawn(function()
                         spawn(function()
                             n5 = 979109849
                             n6 = 467568453
-                            _tp(CFrame.new(v52.HumanoidRootPart.Position.X, game:GetService("Workspace").Map["WaterBase-Plane"].Position.Y + 200, v52.HumanoidRootPart.Position.Z))
+                            _tp(CFrame.new(v52.HumanoidRootPart.Position.X, __vantaSvc("Workspace").Map["WaterBase-Plane"].Position.Y + 200, v52.HumanoidRootPart.Position.Z))
                         end)
 
                         if plr:DistanceFromCharacter(v52.HumanoidRootPart.CFrame.Position) <= 500 then
@@ -13337,7 +13357,7 @@ getFruitStock = function()
     local str = "Advance Fruit Stock\n"
 
     local ok2, result2 = pcall(function()
-        return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetFruits", true)
+        return __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetFruits", true)
     end)
 
     if ok2 and result2 then
@@ -13361,7 +13381,7 @@ getFruitStock = function()
     local str3 = str2
 
     local ok3, result3 = pcall(function()
-        return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetFruits", false)
+        return __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetFruits", false)
     end)
 
     if ok3 and result3 then
@@ -13501,8 +13521,8 @@ spawn(function()
     pcall(function()
         while __vantaAlive() and (wait()) do
             if getgenv().AutoBuyFruitSniper then
-                game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetFruits", false)
-                game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("PurchaseRawFruit", getgenv().SelectFruit)
+                __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetFruits", false)
+                __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("PurchaseRawFruit", getgenv().SelectFruit)
             end
         end
         if not __vantaAlive() then return end
@@ -13532,7 +13552,7 @@ spawn(function()
                     "Rubber-Rubber",
                     "Barrier-Barrier",
                 }) do
-                    game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"LoadFruit", v11}))
+                    __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack({"LoadFruit", v11}))
                 end
             end
         end)
@@ -13815,7 +13835,7 @@ spawn(function()
     while __vantaAlive() and (task.wait()) do
         if _G.TpPly and _G.PlayersList then
             pcall(function()
-                local v11 = game:GetService("Players"):FindFirstChild(_G.PlayersList)
+                local v11 = __vantaSvc("Players"):FindFirstChild(_G.PlayersList)
 
                 if v11 and v11.Character and v11.Character:FindFirstChild("HumanoidRootPart") then
                     _tp(v11.Character.HumanoidRootPart.CFrame)
@@ -13830,7 +13850,7 @@ spawn(function()
     while __vantaAlive() and (task.wait(0.1)) do
         if SpectatePlys and _G.PlayersList then
             pcall(function()
-                local v11 = game:GetService("Players"):FindFirstChild(_G.PlayersList)
+                local v11 = __vantaSvc("Players"):FindFirstChild(_G.PlayersList)
 
                 if v11 and v11.Character and v11.Character:FindFirstChild("Humanoid") then
                     workspace.Camera.CameraSubject = v11.Character.Humanoid
@@ -13842,7 +13862,7 @@ spawn(function()
 end)
 
 ListServers = function(arg)
-    local HttpService = game:GetService("HttpService")
+    local HttpService = __vantaSvc("HttpService")
     local str = tostring(game.PlaceId)
     local str2 = arg and "&cursor=" .. arg or ""
     local str3 = "https://games.roblox.com/v1/games/" .. str .. "/servers/Public?sortOrder=Asc&limit=100" .. str2
@@ -13870,7 +13890,7 @@ fetchServersData = function(arg, arg2)
     local v11 = format("https://games.roblox.com/v1/games/%d/servers/Public?limit=%d", arg, n4)
 
     local ok2, result2 = pcall(function()
-        return game:GetService("HttpService"):JSONDecode(game:HttpGet(v11))
+        return __vantaSvc("HttpService"):JSONDecode(game:HttpGet(v11))
     end)
 
     if ok2 and result2 and result2.data then
@@ -13893,8 +13913,8 @@ end
 GetEnemiesInRange = function(arg, arg2)
     local tbl15 = {}
     local position = arg:GetPivot().Position
-    local players = game:GetService("Players"):GetPlayers()
-    local children = game:GetService("Workspace").Enemies:GetChildren()
+    local players = __vantaSvc("Players"):GetPlayers()
+    local children = __vantaSvc("Workspace").Enemies:GetChildren()
 
     for i, child in ipairs(children) do
         local humanoidRootPart2 = child:FindFirstChild("HumanoidRootPart")
@@ -13939,7 +13959,7 @@ AttackNoCoolDown = function()
     if #v12 == 0 then
         return
     end
-    local ReplicatedStorage3 = game:GetService("ReplicatedStorage")
+    local ReplicatedStorage3 = __vantaSvc("ReplicatedStorage")
     local modules = ReplicatedStorage3:FindFirstChild("Modules")
     if not modules then
         return
@@ -14088,10 +14108,10 @@ end)
 local tbl15 = {}
 local tbl16 = {}
 local v11 = game
-local Players2 = v11:GetService("Players")
-local RunService2 = v11:GetService("RunService")
-local ReplicatedStorage3 = v11:GetService("ReplicatedStorage")
-local Workspace = v11:GetService("Workspace")
+local Players2 = __vantaSvc("Players")
+local RunService2 = __vantaSvc("RunService")
+local ReplicatedStorage3 = __vantaSvc("ReplicatedStorage")
+local Workspace = __vantaSvc("Workspace")
 local localPlayer3 = Players2.LocalPlayer
 
 if not localPlayer3.Character then
@@ -14670,7 +14690,7 @@ task.spawn(function()
                 if reShootGunEvent then
                     reShootGunEvent:FireServer(MousePos, {target.HumanoidRootPart})
                 end
-                local vim = game:GetService("VirtualInputManager")
+                local vim = __vantaSvc("VirtualInputManager")
                 vim:SendMouseButtonEvent(0, 0, 0, true, game, 1)
                 task.wait(0.02)
                 vim:SendMouseButtonEvent(0, 0, 0, false, game, 1)
@@ -14780,7 +14800,7 @@ task.spawn(function()
                     end
 
                     pcall(function()
-                        local net = game:GetService("ReplicatedStorage").Modules.Net
+                        local net = __vantaSvc("ReplicatedStorage").Modules.Net
                         net:FindFirstChild("RF/SubmarineWorkerSpeak"):InvokeServer("AskKilledTikiBoss")
                         task.wait(0.5)
                         net:FindFirstChild("RF/SubmarineWorkerSpeak"):InvokeServer("TravelToSubmergedIsland")
@@ -14935,8 +14955,8 @@ task.spawn(function()
     if not __vantaAlive() then return end
 end)
 
-localPlayer2 = game:GetService("Players").LocalPlayer
-local ReplicatedStorage4 = game:GetService("ReplicatedStorage")
+localPlayer2 = __vantaSvc("Players").LocalPlayer
+local ReplicatedStorage4 = __vantaSvc("ReplicatedStorage")
 
 spawn(function()
     while __vantaAlive() and (wait(Sec)) do
@@ -14954,7 +14974,7 @@ spawn(function()
     while __vantaAlive() and (task.wait(1)) do
         if getgenv().AutoBuyMicrochipLaw then
             pcall(function()
-                game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("BlackbeardReward", "Microchip", "2")
+                __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("BlackbeardReward", "Microchip", "2")
             end)
         end
     end
@@ -15350,7 +15370,7 @@ spawn(function()
         if _G.AutoReceivePlayerQuest then
             pcall(function()
                 if not GuiShown("Quest") then
-                    game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("PlayerHunter")
+                    __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("PlayerHunter")
                 end
             end)
         end
@@ -15377,7 +15397,7 @@ spawn(function()
                             n5 = 18
                         end
                     elseif n5 == 2 then
-                        v17, v18, v19 = pairs(game:GetService("Workspace").Characters:GetChildren())
+                        v17, v18, v19 = pairs(__vantaSvc("Workspace").Characters:GetChildren())
                         v20 = v19
                         n5 = 3
                     elseif n5 == 3 then
@@ -15447,8 +15467,8 @@ spawn(function()
                         Useskill = true
                         _tp(humanoidRootPart2.CFrame * CFrame.new(1, VantaFarmHeight(), 3))
                         humanoidRootPart2.Size = Vector3.new(60, 60, 60)
-                        game:GetService("VirtualUser"):CaptureController()
-                        game:GetService("VirtualUser"):Button1Down(Vector2.new(1280, 672))
+                        __vantaSvc("VirtualUser"):CaptureController()
+                        __vantaSvc("VirtualUser"):Button1Down(Vector2.new(1280, 672))
 
                         if _G.AutoPlayerHunter == false then
                             n5 = 16
@@ -15468,7 +15488,7 @@ spawn(function()
                         end
                     elseif n5 == 17 then
                         n4 = tick()
-                        game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("AbandonQuest")
+                        __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("AbandonQuest")
                         n5 = 3
                     elseif n5 == 18 then
                         task.wait(0.5)
@@ -15479,7 +15499,7 @@ spawn(function()
                             n5 = 20
                         end
                     elseif n5 == 19 then
-                        game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("PlayerHunter")
+                        __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("PlayerHunter")
                         n5 = 20
                     elseif n5 == 20 then
                         return
@@ -15499,7 +15519,7 @@ spawn(function()
 
             if playerGui and playerGui.Main and playerGui.Main:FindFirstChild("PvpDisabled") and playerGui.Main.PvpDisabled.Visible then
                 pcall(function()
-                    game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("EnablePvp")
+                    __vantaSvc("ReplicatedStorage").Remotes.CommF_:InvokeServer("EnablePvp")
                 end)
             end
         end
@@ -15522,9 +15542,9 @@ spawn(function()
     if not __vantaAlive() then return end
 end)
 
-local Players3 = game:GetService("Players")
-local UserInputService2 = game:GetService("UserInputService")
-local RunService3 = game:GetService("RunService")
+local Players3 = __vantaSvc("Players")
+local UserInputService2 = __vantaSvc("UserInputService")
+local RunService3 = __vantaSvc("RunService")
 local localPlayer5 = Players3.LocalPlayer
 local flag7 = false
 local n4 = 50
@@ -15830,7 +15850,7 @@ spawn(function()
     if not __vantaAlive() then return end
 end)
 
-local ReplicatedStorage5 = game:GetService("ReplicatedStorage")
+local ReplicatedStorage5 = __vantaSvc("ReplicatedStorage")
 
 spawn(function()
     while __vantaAlive() and (wait(Sec)) do
@@ -16301,7 +16321,7 @@ end
 
 ChestEsp = function()
     if ChestESP then
-        local tagged = game:GetService("CollectionService"):GetTagged("_ChestTagged")
+        local tagged = __vantaSvc("CollectionService"):GetTagged("_ChestTagged")
 
         for i, v18 in ipairs(tagged) do
             pcall(function()
@@ -16343,7 +16363,7 @@ ChestEsp = function()
             end)
         end
     else
-        for i, v18 in ipairs(game:GetService("CollectionService"):GetTagged("_ChestTagged")) do
+        for i, v18 in ipairs(__vantaSvc("CollectionService"):GetTagged("_ChestTagged")) do
             local chestEspAttachment = v18:FindFirstChild("ChestEspAttachment")
 
             if chestEspAttachment then
@@ -16355,7 +16375,7 @@ end
 
 berriesEsp = function()
     if BerryEsp then
-        local tagged = game:GetService("CollectionService"):GetTagged("BerryBush")
+        local tagged = __vantaSvc("CollectionService"):GetTagged("BerryBush")
 
         for i, v18 in ipairs(tagged) do
             pcall(function()
@@ -16445,9 +16465,9 @@ local halloween = {
 }
 
 Core.Halloween = halloween
-local localPlayer6 = game:GetService("Players").LocalPlayer
-local ReplicatedStorage6 = game:GetService("ReplicatedStorage")
-local CollectionService = game:GetService("CollectionService")
+local localPlayer6 = __vantaSvc("Players").LocalPlayer
+local ReplicatedStorage6 = __vantaSvc("ReplicatedStorage")
+local CollectionService = __vantaSvc("CollectionService")
 local remotes = ReplicatedStorage6:WaitForChild("Remotes")
 local halloweenEvent = remotes:FindFirstChild("HalloweenEvent")
 local halloweenFunction = remotes:FindFirstChild("HalloweenFunction")
@@ -19397,10 +19417,10 @@ end
 
 local ok2, result2 = pcall(function()
     return (function()
-local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
-local TeleportService = game:GetService("TeleportService")
-local GuiService = game:GetService("GuiService")
+local HttpService = __vantaSvc("HttpService")
+local Players = __vantaSvc("Players")
+local TeleportService = __vantaSvc("TeleportService")
+local GuiService = __vantaSvc("GuiService")
 
 local ServerReporter = {}
 ServerReporter.__index = ServerReporter
@@ -19863,7 +19883,7 @@ if ok2 and type(result2) == "table" then
         pcall(Core.ServerReporter.Stop, Core.ServerReporter)
     end
 
-    local ReplicatedStorage7 = game:GetService("ReplicatedStorage")
+    local ReplicatedStorage7 = __vantaSvc("ReplicatedStorage")
     local locations = workspace:WaitForChild("_WorldOrigin"):WaitForChild("Locations")
 
     local function fn3(arg)
@@ -19976,7 +19996,7 @@ if ok2 and type(result2) == "table" then
     local tbl22 = {["rip_indra True Form"] = "Rip Indra"}
 
     local function fn5()
-        local attribute2 = game:GetService("Lighting"):GetAttribute("MoonPhase")
+        local attribute2 = __vantaSvc("Lighting"):GetAttribute("MoonPhase")
         local n6 = type(attribute2) == "number" and attribute2 or 0
         return n6
     end
@@ -20003,7 +20023,7 @@ if ok2 and type(result2) == "table" then
         return false
     end
 
-    local CollectionService2 = game:GetService("CollectionService")
+    local CollectionService2 = __vantaSvc("CollectionService")
     local tbl23 = {}
 
     pcall(function()
@@ -20028,7 +20048,7 @@ if ok2 and type(result2) == "table" then
         end,
         OnNotify = function(arg, arg2)
             pcall(function()
-                game:GetService("StarterGui"):SetCore("SendNotification", {Title = arg, Text = arg2, Duration = 5})
+                __vantaSvc("StarterGui"):SetCore("SendNotification", {Title = arg, Text = arg2, Duration = 5})
             end)
         end,
     })
@@ -20373,7 +20393,7 @@ if ok2 and type(result2) == "table" then
 
     if World1 or World3 then
         task.spawn(function()
-            local textChannels = game:GetService("TextChatService"):WaitForChild("TextChannels", 30)
+            local textChannels = __vantaSvc("TextChatService"):WaitForChild("TextChannels", 30)
             local rbxGeneral = textChannels and textChannels:WaitForChild("RBXGeneral", 30)
 
             if rbxGeneral then

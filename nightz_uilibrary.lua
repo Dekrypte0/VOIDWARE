@@ -1,10 +1,30 @@
-local Players: Players = game:GetService("Players")
-local TweenService: TweenService = game:GetService("TweenService")
-local RunService: RunService = game:GetService("RunService")
-local UserInputService: UserInputService = game:GetService("UserInputService")
-local CoreGui: CoreGui = game:GetService("CoreGui")
-local InsertService: InsertService = game:GetService("InsertService")
-local HttpService: HttpService = game:GetService("HttpService")
+-- Vanta 1.4.5 returns nil from game:GetService(name) inside script chunks
+-- (the sandbox replaces DataModel.GetService), while direct service access
+-- (game.Players, game.RunService, ...) works. Resolve direct properties first
+-- and fall back to GetService for classic executors and the offline harness.
+local function __vantaSvc(name)
+    local okDirect, inst = pcall(function()
+        return game[name]
+    end)
+    if okDirect and inst ~= nil then
+        return inst
+    end
+    local okGet, service = pcall(function()
+        return game:GetService(name)
+    end)
+    if okGet then
+        return service
+    end
+    return nil
+end
+
+local Players: Players = __vantaSvc("Players")
+local TweenService: TweenService = __vantaSvc("TweenService")
+local RunService: RunService = __vantaSvc("RunService")
+local UserInputService: UserInputService = __vantaSvc("UserInputService")
+local CoreGui: CoreGui = __vantaSvc("CoreGui")
+local InsertService: InsertService = __vantaSvc("InsertService")
+local HttpService: HttpService = __vantaSvc("HttpService")
 
 local NightZSettings = {
     Logo = "rbxassetid://93076575693709",
@@ -785,7 +805,7 @@ PageUtility.BuildAbout = function(Window: { [string]: any }, Config: { [string]:
         Params.Size = 54
         Params.Width = math.huge
 
-        local ok, Bounds = pcall(game:GetService("TextService").GetTextBoundsAsync, game:GetService("TextService"), Params)
+        local ok, Bounds = pcall(__vantaSvc("TextService").GetTextBoundsAsync, __vantaSvc("TextService"), Params)
         local room = 362 - (if Version.Text ~= "" then #Version.Text * 8 + 40 else 0)
         if not ok then return end
 
@@ -2321,7 +2341,7 @@ DeviceUtility.Blur = function(Window: { [string]: any }, On: boolean)
     if On and not Window.SetupBlur then
         Window.SetupBlur = Instance.new("BlurEffect")
         Window.SetupBlur.Size = 0
-        Window.SetupBlur.Parent = game:GetService("Lighting")
+        Window.SetupBlur.Parent = __vantaSvc("Lighting")
         TweenService:Create(Window.SetupBlur, TweenInfo.new(0.5), { Size = 14 }):Play()
     elseif not On and Window.SetupBlur then
         local Blur = Window.SetupBlur
@@ -2483,7 +2503,7 @@ NightZ.CreateWindow = function(Config: { [string]: any })
     LanguageUtility.Window = Window
 
     Window.Gui = InstanceUtility.Create("ScreenGui", {
-        Name = game:GetService("HttpService"):GenerateGUID(false):gsub("-", ""):sub(1, 12),
+        Name = __vantaSvc("HttpService"):GenerateGUID(false):gsub("-", ""):sub(1, 12),
         ResetOnSpawn = false,
         IgnoreGuiInset = true,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
