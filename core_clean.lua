@@ -21,6 +21,72 @@ local function __vantaSvc(name)
     return nil
 end
 
+-- Vanta 1.4.5's native require rejects bytecode-only game modules with
+-- "Cannot require a non-RobloxScript module from a RobloxScript". Try the real
+-- require first; on failure return a lazy stub sized for how the hub reads
+-- game modules (same shapes the old Vanta hub used). GuideData deliberately
+-- rethrows so its pcall-require falls back to the real quest UI.
+local function __vantaRequireStub(name, depth)
+    if depth > 3 then
+        return nil
+    end
+    return setmetatable({}, {
+        __index = function(t, k)
+            if k == "_Value" then
+                return 0
+            end
+            local v = __vantaRequireStub(name .. "." .. tostring(k), depth + 1)
+            if v ~= nil then
+                rawset(t, k, v)
+            end
+            return v
+        end,
+        __call = function(_, ...)
+            return __vantaRequireStub(name .. "()", depth + 2)
+        end,
+        __tostring = function()
+            return "VantaStub(" .. name .. ")"
+        end,
+    })
+end
+local __vantaReqStubs = setmetatable({}, { __mode = "k" })
+local function __vantaRequire(mod)
+    local ok, res = pcall(require, mod)
+    if ok then
+        return res
+    end
+    local okName, name = pcall(function()
+        return tostring(mod.Name)
+    end)
+    name = (okName and name) or "?"
+    pcall(function()
+        local g = getgenv()
+        g.__vantaRequireStubs = g.__vantaRequireStubs or {}
+        table.insert(g.__vantaRequireStubs, name .. " :: " .. tostring(res):sub(1, 80))
+    end)
+    if name == "GuideData" then
+        error(res, 2)
+    end
+    local cached = __vantaReqStubs[mod]
+    if cached ~= nil then
+        return cached
+    end
+    local stub
+    if name == "GuideModule" then
+        stub = { Data = { NPCList = {} } }
+    elseif name == "MagnetEvent26" then
+        stub = {
+            START_AT = { _Value = 0 },
+            NO_MORE_GAMEPLAY_AT = { _Value = math.huge },
+            ENABLED = false,
+        }
+    else
+        stub = __vantaRequireStub(name, 0)
+    end
+    __vantaReqStubs[mod] = stub
+    return stub
+end
+
 local VantaCoreToken = {}
 getgenv().VantaCoreToken = VantaCoreToken
 local function VantaCoreOwned()
@@ -1553,11 +1619,11 @@ GetM = function(arg)
     end
 
     local ok, result = pcall(function()
-        local v7 = require(replicated.IdMap).Material[arg]
+        local v7 = __vantaRequire(replicated.IdMap).Material[arg]
         if not v7 then
             return
         end
-        return require(replicated.Util.ItemReplication).Quantity.readClient(v7)
+        return __vantaRequire(replicated.Util.ItemReplication).Quantity.readClient(v7)
     end)
 
     if ok and tonumber(result) then
@@ -2853,8 +2919,8 @@ QuestBeta = function()
     }
 end
 
-local Quests = require(__vantaSvc("ReplicatedStorage"):WaitForChild("Quests"))
-local GuideModule = require(__vantaSvc("ReplicatedStorage"):WaitForChild("GuideModule"))
+local Quests = __vantaRequire(__vantaSvc("ReplicatedStorage"):WaitForChild("Quests"))
+local GuideModule = __vantaRequire(__vantaSvc("ReplicatedStorage"):WaitForChild("GuideModule"))
 local tbl8 = {"MarineQuest", "BartiloQuest", "CitizenQuest", "Trainees"}
 
 CheckSea = function(arg)
@@ -3400,7 +3466,7 @@ alreadyTeleported = false
 teleporting = false
 
 local ok, result = pcall(function()
-    return require(__vantaSvc("ReplicatedStorage"):WaitForChild("GuideModule", 10):WaitForChild("GuideData", 10))
+    return __vantaRequire(__vantaSvc("ReplicatedStorage"):WaitForChild("GuideModule", 10):WaitForChild("GuideData", 10))
 end)
 
 local v7 = result
@@ -6235,7 +6301,7 @@ task.spawn(function()
     if not __vantaAlive() then return end
 end)
 
-local MagnetEvent26 = require(game.ReplicatedStorage.EventConfig.MagnetEvent26)
+local MagnetEvent26 = __vantaRequire(game.ReplicatedStorage.EventConfig.MagnetEvent26)
 
 IsMagnetEventActive = function()
     local serverTimeNow = workspace:GetServerTimeNow()
@@ -6951,8 +7017,8 @@ end)
 
 local fishReplicated = replicated:WaitForChild("FishReplicated", 10)
 local fishingRequest = fishReplicated and fishReplicated:WaitForChild("FishingRequest", 10)
-local Config = fishReplicated and require(fishReplicated.FishingClient.Config)
-local GetWaterHeightAtLocation = require(replicated.Util.GetWaterHeightAtLocation)
+local Config = fishReplicated and __vantaRequire(fishReplicated.FishingClient.Config)
+local GetWaterHeightAtLocation = __vantaRequire(replicated.Util.GetWaterHeightAtLocation)
 local maxLaunchDistance = Config and Config.Rod and Config.Rod.MaxLaunchDistance or 100
 
 local tbl14 = {
@@ -13449,7 +13515,7 @@ spawn(function()
             if RandomFruitCooldown and tick() < RandomFruitCooldown then
                 return
             end
-            local GachaClient = require(replicated.Controllers.GachaClient)
+            local GachaClient = __vantaRequire(replicated.Controllers.GachaClient)
 
             local ok2, result2, result3 = pcall(function()
                 return GachaClient.PurchaseGachaAsync("ZiolesGacha")
@@ -14033,7 +14099,7 @@ AttackNoCoolDown = function()
     end
 
     local ok2, result2 = pcall(function()
-        local combatRemoteThread = require(modules.Flags).COMBAT_REMOTE_THREAD
+        local combatRemoteThread = __vantaRequire(modules.Flags).COMBAT_REMOTE_THREAD
         local flag7 = combatRemoteThread or false
         return flag7
     end)
@@ -14045,7 +14111,7 @@ AttackNoCoolDown = function()
     end
 end
 
-local CameraShaker = require(game.ReplicatedStorage.Util.CameraShaker)
+local CameraShaker = __vantaRequire(game.ReplicatedStorage.Util.CameraShaker)
 CameraShakerR = CameraShaker
 CameraShakerR:Stop()
 
@@ -14421,7 +14487,7 @@ tbl16.Execute = function()
 end
 
 DisableCameraShake = function()
-    require(ReplicatedStorage3.Util.CameraShaker):Stop()
+    __vantaRequire(ReplicatedStorage3.Util.CameraShaker):Stop()
 end
 
 StartMainLoops = function()
@@ -16484,7 +16550,7 @@ local CollectionService = __vantaSvc("CollectionService")
 local remotes = ReplicatedStorage6:WaitForChild("Remotes")
 local halloweenEvent = remotes:FindFirstChild("HalloweenEvent")
 local halloweenFunction = remotes:FindFirstChild("HalloweenFunction")
-local Global = require(ReplicatedStorage6.Global)
+local Global = __vantaRequire(ReplicatedStorage6.Global)
 local obj = setmetatable({}, {__mode = "k"})
 
 halloween.StopMovement = function(arg)
@@ -16604,7 +16670,7 @@ halloween.Strike = function(arg, arg2)
     end
 
     local ok2, result2 = pcall(function()
-        require(ReplicatedStorage6.Controllers.CombatController):Attack(arg2)
+        __vantaRequire(ReplicatedStorage6.Controllers.CombatController):Attack(arg2)
     end)
 
     if setthreadidentity then
@@ -16881,7 +16947,7 @@ halloween.DoorStep = function(arg)
         elseif n8 == 28 then
             return
         elseif n8 == 29 then
-            eventIslands = require(ReplicatedStorage6.Modules.Data.SharedEventData).Halloween2025.EventIslands
+            eventIslands = __vantaRequire(ReplicatedStorage6.Modules.Data.SharedEventData).Halloween2025.EventIslands
             v20 = World3
             str2 = v20
 
@@ -17215,7 +17281,7 @@ halloween.SummonStep = function(arg)
             locations = worldOrigin:FindFirstChild("Locations")
             n11 = 30
         elseif n11 == 30 then
-            eventIslands = require(ReplicatedStorage6.Modules.Data.SharedEventData).Halloween2025.EventIslands
+            eventIslands = __vantaRequire(ReplicatedStorage6.Modules.Data.SharedEventData).Halloween2025.EventIslands
             v26 = World3
             str = v26
 
@@ -17328,7 +17394,7 @@ end
 halloween.Dialogue = function(arg)
     local dialogueGui = localPlayer6.PlayerGui:FindFirstChild("DialogueGui")
 
-    if dialogueGui and dialogueGui.Enabled and require(ReplicatedStorage6.DialogueController).Active then
+    if dialogueGui and dialogueGui.Enabled and __vantaRequire(ReplicatedStorage6.DialogueController).Active then
         local now = os.clock()
         local nextClick = arg.NextClick
         local n6 = nextClick or 0
@@ -17410,7 +17476,7 @@ halloween.Cards = function(arg)
     if now < n6 then
         return
     end
-    local ConcentrationGame = require(ReplicatedStorage6.Controllers.UI.ConcentrationGame)
+    local ConcentrationGame = __vantaRequire(ReplicatedStorage6.Controllers.UI.ConcentrationGame)
     if not ConcentrationGame.IsInitialized or not ConcentrationGame._IsOpen or not ConcentrationGame._GameId then
         return
     end
@@ -17514,7 +17580,7 @@ halloween.GachaStep = function(arg)
         return
     end
     arg.NextGacha = os.clock() + 10
-    local GachaClient = require(ReplicatedStorage6.Controllers.GachaClient)
+    local GachaClient = __vantaRequire(ReplicatedStorage6.Controllers.GachaClient)
     local Halloween26Gacha = GachaClient.CheckGachaAsync("Halloween26Gacha", "Blox Fruit Gacha")
 
     if type(Halloween26Gacha) == "table" then
@@ -20497,7 +20563,7 @@ if ok2 and type(result2) == "table" then
 
         task.spawn(function()
             local ok3, result3 = pcall(function()
-                return require(ReplicatedStorage7.Modules.Net):RemoteFunction("RequestNextRaidHint"):InvokeServer()
+                return __vantaRequire(ReplicatedStorage7.Modules.Net):RemoteFunction("RequestNextRaidHint"):InvokeServer()
             end)
 
             if tbl28.Busy ~= now2 then
