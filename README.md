@@ -1,128 +1,259 @@
-# VOIDWARE — Blox Fruits (self-hosted, repaired, telemetry stripped)
+# VOIDWARE — Blox Fruits Hub (NightZ front end + Vanta core)
 
-Repaired self-host of the Voidware Blox Fruits script recovered from an Aero v2
-runtime trace (the retail script is open-source and was never published; the
-public "leak" is a trace reconstruction, not the full source).
+VOIDWARE rebuilt with the NightZ UI library as the front end and Vanta's wiring +
+backend running underneath. `ui.luau` is a compatibility shim that maps Vanta's
+minimal UI API (`MakeWindow`, `MakeTab`, `AddSection`, `AddToggle`, `AddSlider`,
+`AddDropdown`, `AddButton`, `AddTextBox`, `AddParagraph`, `Notify`, …) onto NightZ,
+so Vanta's full control tree and feature loops render inside the NightZ window.
 
-Everything the script loads now comes from this repository. No vendor hosts, no
-telemetry, no obfuscated blobs.
+Fast attack was rewritten for throughput. The old loop awaited `Net.seed:InvokeServer()`
+on every hit; the new loop caches the seed token, refreshes it in the background,
+builds targets once per frame, and fires the frame's burst inline off a wall-clock
+accumulator.
+
+Every hosted asset is served from this repository.
 
 ## Loadstrings
 
-Direct (recommended):
-
-```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/aero_1798825620195.lua", true))()
-```
-
-Via the small loader:
+Via `loader.lua` (recommended):
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/loader.lua", true))()
 ```
 
-Tested offline (Luau CLI + mock Roblox API), not yet in a live Roblox session.
+Direct (boot orchestrator):
 
-## What was wrong with the leaked script
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/aero_1798825620195.lua", true))()
+```
 
-| Problem | Detail | Fix |
-| --- | --- | --- |
-| Would not compile | 244 top-level locals, Luau caps chunks at 200 locals (`exceeded limit 200`) | All 273 top-level locals moved into a single `__VW` table; 0 undeclared identifiers left; compiles to ~93 KB bytecode |
-| Wrong UI library | Main calls `AddSettingsTab`, `AddStatusCard`, `AddStat`, `AddHero`, `AddBanner`, `AddTiles`, `Notify(str, time)`, `Unload` — none of which the wired `Helper.lua` (WindUI adapter) has; it aborted at the first `AddSettingsTab` | Loads `VapeVoidware/WindUI/main/voidwind/VoidWind.lua` from this repo instead |
-| Missing UI objects | Aero collapsed objects that were created and destroyed during the traced session (`rightGroupbox16` etc.) | Missing instances synthesized with the properties the original builder used |
-| Crash on join/load | Unguarded `WaitForChild` on `Remotes`, `Quests`, `GuideModule`, `Modules/WeaponData`, `NPCs`, `Data.Level`, `Humanoid`, missing `VW_BF_*` CoreGui objects, missing `settings.json` | Nil-guarded / `pcall`-wrapped; script loads even when those are absent |
-| Telemetry / obfuscated code | See next section | Autoloads removed and the files deleted from the repo |
+Status: verified offline only, against a mock Roblox API in Luau 0.750. It has not
+been run live in a Roblox session. See **Verification** and **Not verified** below.
 
-## Audit of the original leak
+## Boot chain
 
-### Telemetry and obfuscated dependencies (all removed from this repo)
+1. `loader.lua` (186 B, unchanged) loads `aero_1798825620195.lua`.
+2. `aero_1798825620195.lua` generates a boot nonce, sets `getgenv().VANTA_HOST` and
+   `getgenv().VANTA_BOOT_NONCE`, fetches + loads `nightz_uilibrary.lua?v=<nonce>`,
+   stores `getgenv().__VOIDWARE = { Host, Nonce, NightZ, Version = "v2.0.0" }`, then
+   loads `vanta_wiring.lua?v=<nonce>`.
+3. `vanta_wiring.lua` fetches + runs `core_clean.lua?v=<nonce>` (line 9) and
+   `ui.luau?v=<nonce>` (line 11) from the same host. The shim reads
+   `getgenv().__VOIDWARE.NightZ` to build the window.
+4. `ui.luau` dispatches each control callback once at creation (including defaults
+   and the first dropdown option) and suppresses NightZ's own creation-time callback
+   firing, so Vanta's init values (`Seriality`, `FastAttackRate`, `ChooseWP`, …) are
+   set exactly as the wiring expects.
 
-- `VWRewrite/main/libraries/reporter.lua` — 435,563 B, Luraph v15.2 obfuscated. POSTs to
-  `https://analytics.vapevoidware.xyz/internal/v1/errors` and `/internal/v1/executions`
-  with a session UUID, executor name/version (`Wave 2.0.0` in the trace), game id
-  (`994732206`), place id (`7449423635`), commit (`main`), error logs, and headers
-  `X-VW-Key: k1`, `X-VW-Sig`, `X-VW-Ts`. Also writes `vape/logs/errors.json` and
-  `vape/errors/latest.txt` via `writefile`.
-- `VWRewrite/main/libraries/account.lua` — 503,814 B, Luraph v15.2 obfuscated. Not used
-  by any UI in the trace; autoloaded beside the reporter.
-- `VWExtra/main/VWUpdateLog.lua` (plain, 15,780 B) — reads `UpdateMeta.json`, then after
-  5 seconds `loadstring`s `VWExtra/main/libraries/library.lua` (214,851 B, Luraph v14.8
-  obfuscated) from the vendor host.
-- `VWExtra/main/Helper.lua` + `UpdateMeta.json` + `WindUI/<hash>/dist/main.lua` —
-  mirrored vendor files, unused after the library switch.
+Window config in wiring: `Title = "VOIDWARE"`, `SubTitle = " "`,
+`SaveFolder = "voidware.json"`. NightZ branding is patched to VOIDWARE (titles,
+tagline, ghost text, notify defaults); NightZ's device/settings folder is `VOIDWARE`
+(`VOIDWARE/Device.json`).
 
-All of the above were deleted. The repaired main no longer imports them.
+## UI inventory (offline harness)
 
-### What the repaired main still does (reviewed)
+| Element | Count | Notes |
+| --- | ---: | --- |
+| Tabs | 14 | NightZ tabs match Vanta's 14 tabs |
+| Sections | 69 | 66 `AddSection` calls + 3 lazy "General" sections |
+| Toggles | 244 | |
+| Buttons | 100 | |
+| Dropdowns | 24 | 26 call sites; `Select Mob` exists in World1/2/3 branches and only the active world's one instantiates |
+| Sliders | 13 | includes `Fast Attack Speed` |
+| Textboxes | 3 | `Input Job Id`, `Webhook URL`, `Fruit Stock Filter` |
+| Paragraphs | 30 | |
 
-- `makefolder("voidware_bloxfruits")` / `makefolder("voidware_bloxfruits/configs")` at load.
-- One `loadstring(game:HttpGet(...))` for the repo's own `VoidWind.lua`.
-- `pcall(readfile, "voidware_bloxfruits/settings.json")` at the end of load (no-op if absent).
-- `writefile("voidware_bloxfruits/webhook.txt", "https://discord.com/api/webhooks/1/example")`
-  only inside the `WebhookUrl` input callback, as recorded in the trace (the real code
-  would have saved the user's typed URL there; no webhook-sending code exists in the script).
-- `setclipboard` on button clicks only: a hardcoded UUID literal
-  (`7b1f2c5e-3d84-4a6b-9f0e-52c8d1a7e3b9`, captured as-is by Aero in the trace where
-  the real script would have copied the live server id), `https://discord.gg/voidware`,
-  and `https://vapevoidware.xyz`.
-- Globals under `getgenv().VW_BF_*` (`Loaded`, `Perf`, `Gen`, `Session`, `Debug`, `HopMiss`, `TaskWin`).
-- No `request`, `http_request`, `HttpGetAsync`, webhook POST, or other outbound calls.
-- No other `loadstring`, no `require` of game modules unchecked (`Quests`, `GuideData`,
-  `WeaponData` are `pcall`ed when present).
+The harness also exercised the "Strong" device dialog, the intro (6.5 s) and a
+`Game Time` paragraph render, plus toggle/slider handles for fast attack.
 
-The only remaining third-party URL strings in the script are UI copy-links
-(`discord.gg/voidware`, `vapevoidware.xyz`) — plain text, nothing executes them.
+## Fast attack
 
-### Hosted UI library (`VoidWind.lua`)
+Implementation: `core_clean.lua` lines ~13730–14135 (reference copy:
+`fast_attack_block.lua` in the build workspace, not hosted).
 
-Plain Luau (not obfuscated), patched for this repo:
+**What was slow:** the previous per-hit path waited on the seed remote round trip
+(~90–100 ms live) before every hit, so melee/sword throughput was capped by seed RTT.
 
-- Icons load from this repo (`Icons.lua`, a static 1,715-entry Lucide icon table).
-- Vendor asset URL (`files.vapevoidware.xyz`, returned 404 anyway) removed; built-in
-  fallbacks (glow `rbxassetid://1316045217`, BuilderSans font) are used.
-- Discord public-invite API request in `AddBanner` removed; counts show `-`.
-- Still local-only / expectable: reads and writes `voidwind/prefs.json` via
-  `readfile`/`writefile` when present, `setclipboard` for invite/pin buttons,
-  `makefolder`/`getcustomasset` for generated glow/grain PNGs.
-- `AddAccountTab` / `FetchImage` remain in the library but are never called by main
-  and have no endpoints baked in (they only call a `prov` table supplied by a caller).
+**What it does now:**
 
-### Live vendor host
+- **Cached seed token** — a background task calls `Net.seed:InvokeServer()` when the
+  value is missing or older than `0.75 s`. The last good token keeps being used while
+  a refresh is in flight or after a failure. Failed seeds retry after a `0.5 s`
+  backoff (a local `pcall` failure cannot spin the remote). Poll interval `0.05 s`.
+- **Token formula unchanged** — `bxor(attribute + 909090, seed * 2)`, where
+  `attribute` comes from the sealed `RemoteEvent` carrying an `Id` attribute in the
+  `ReplicatedStorage` hit/fx folders (`InitializeHitRegistration` rescans on
+  `ChildAdded`).
+- **Per-frame work once** — character, `HumanoidRootPart`, tool, weapon type, origin
+  and range are cached; targets are collected once per frame into a hit list.
+- **Inline bursts** — `dt = now - lastTick` (clamped to `0.25 s`), `acc` grows by
+  `dt * rate` and is capped at `max(1, ceil(rate / 15))` per frame. `floor(acc)` hits
+  are fired inline with no per-hit `task.spawn`, each hit sending
+  `RegisterAttack:FireServer()` then `sealed:FireServer(name, token, head, hitList)`.
+- **Encoded hit name** — `"RE/RegisterHit"` is XOR-encoded per server-time bucket
+  (`floor(GetServerTimeNow() / 10 % 10) + 1`, buckets 1–10), precomputed at load.
+- **Teleport hold** — a position jump over 60 studs suppresses firing for `0.35 s`
+  and increments `teleportHolds`; the accumulator is reset while held.
+- **Range tightening** — base range 60 studs, reduced by
+  `min(20, (moveSpeed - 150) * 0.05)` when move speed exceeds 150.
+- **Remote caching** — remotes resolve once through `ReplicatedStorage.Modules.Net`
+  (fallback `v15`), and the sealed remote is `cloneref`'d only when it changes.
+- **Gating** — runs only while `_G.Seriality` ("Fast Attack" toggle) is on and the
+  equipped tool has `WeaponType` `"Melee"` or `"Sword"`.
 
-`files.vapevoidware.xyz` was still serving the original obfuscated dependencies when
-audited; `vapevoidware.xyz` and the analytics host are controlled by the script author.
-Nothing in this repo contacts them.
+**Controls:**
 
-## Runtime status — read this
+- `Fast Attack` toggle (`_G.Seriality`, default `true`).
+- `Fast Attack Speed` slider (Settings tab): Min `5`, Max `2000`, Default `400`,
+  Increment `1`. Each unit is one seed-hit pair per second (one `RegisterAttack` +
+  one sealed `RegisterHit`). The loop clamps `getgenv().FastAttackRate` to `1..5000`
+  so a script can push beyond the slider if desired.
+- Gun fast attack tick tightened from `0.18 s` to `0.06 s` (`FastAttackGun`).
 
-The Aero trace does **not** contain the cheat's feature logic. The traced session kept
-UI construction and fragmentary callbacks; loops and toggle bodies were either
-collapsed by Aero (`endless loop: stopped after N waits`) or failed in the traced
-session and were recorded as `-- [aero] script error: ...` comments. There are no
-`Toggles`/`Options` feature tables in the trace and many buttons are stubs.
+**Diagnostics:** `getgenv().VantaHitStats`
 
-Result: this is a **working UI shell** — 12 tabs and 202 controls (1 hero card,
-1 status card, 1 banner, 17 stat tiles, 80 toggles, 25 sliders, 47 buttons, 21 dropdowns,
-5 inputs, 2 color pickers, 1 keybind, 1 multi-dropdown) render and respond, and the
-script loads with zero runtime errors in the mock harness. It is **not** a functional
-Blox Fruits cheat; the actual farming/combat logic is absent from the leak.
+| Field | Meaning |
+| --- | --- |
+| `fires` | Hits fired (counts each hit in a burst) |
+| `bursts`, `burstPeak` | Burst frames and largest burst |
+| `rate` | Current clamped hits/s target |
+| `frames` | Loop iterations |
+| `seedCount`, `seedFail`, `seedRttMs`, `seedMs`, `maxSeedMs` | Seed refresh telemetry |
+| `seedValue`, `seedAgeMs` | Last good seed and its age |
+| `moveSpeed` | Smoothed measured speed (studs/s) used for range |
+| `teleportHolds`, `suppressed` | Teleport holds and suppressed frames/bursts |
+| `lastGapMs` | Gap between bursts |
+| `started` | `os.clock()` at loop start |
+
+**Offline measurements (2 s / 1 s / 0.8 s windows, mock 90 ms seed RTT):**
+
+| Test | Result |
+| --- | --- |
+| Rate 400 (default) | 396.5 hits/s, 793 hits, 793 `RegisterAttack`, 0 bad token/name/head/list |
+| Slider → 1000 | 1000.0 hits/s, 1000 hits, 0 bad |
+| Slider → 600 | 600.0 hits/s, 480 hits in 0.8 s, 0 bad |
+| Teleport jump | 1 hold recorded, 0 hits during the 0.10 s hold, firing resumed after 0.70 s |
+| `Fast Attack` off → on | 0 hits while off; 200 hits in 0.5 s after re-enable |
+| Seed failing (`pcall` error) | 480 hits in 1.2 s with the cached token, 2 failed refreshes, 0 bad |
+| Seed returning `nil` | 400 hits in 1.0 s, 2 failed refreshes, recovery seeds again |
+| Seed refresh cadence | ~1 refresh per 0.75 s, ~90 ms RTT in the mock |
+
+## Safety audit
+
+### Outbound network access
+
+| Destination | Trigger | Data | Status |
+| --- | --- | --- | --- |
+| `raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/` | Load / reload | 4 HTTPS GETs: `nightz_uilibrary.lua`, `vanta_wiring.lua`, `core_clean.lua`, `ui.luau` (with `?v=<nonce>`); `loader.lua`/`aero` are fetched by the loadstring | Expected; only host contacted at startup |
+| `games.roblox.com/v1/games/<placeId>/servers/Public` | Region hop / server browser | Roblox's own public server list API | Legitimate Roblox endpoint |
+| `server.molascripts.cloud` (Server Reporter, URL obfuscated in `core_clean.lua` as `tbl18.URL`) | Background reporting + fruit dictionary GET | `GET /dictionary/fruits`; `POST /spawns/batch` with place/job/player count/region and event detections | **Gated off by default**: only runs when `getgenv().ShareServerEvents == true`. Harness recorded 1 automatic request before the gate, 0 after. |
+| `server.molascripts.cloud` | Clicking **Find Full Moon Server**, **Find Mirage Island Server**, **Find Prehistoric Island Server** (Misc tab) | User-initiated `GET /spawns/<event>` via `Core.JoinEventServer` (with API id/timestamp/signature headers) | Still active on explicit click; documented here |
+| User-entered Discord webhook URL | `VantaSendWebhook` when a Webhook toggle is on and a URL is entered (or **Send Test Webhook**) | Webhook JSON embed | Opt-in; webhooks default off and URL empty |
+
+No other external hosts are contacted. In the default harness configuration
+(`ShareServerEvents` unset), `REPORT.requests` was empty (0 outbound `request` calls).
+
+To opt into background server-event sharing (and load the fruit-name dictionary):
+
+```lua
+getgenv().ShareServerEvents = true
+```
+
+Set it before loading for immediate sharing, or later — the reporter thread checks
+every 15 s. Leaving it unset/false keeps reporting and the dictionary fetch disabled.
+
+### Fixes applied for this rebuild
+
+- **Server Reporter default flipped to opt-in** — background sharing checks
+  `getgenv().ShareServerEvents == true` at both send sites; the automatic
+  `/dictionary/fruits` fetch is now lazy inside the same opt-in (and retried on later
+  cycles if the first fetch fails).
+- **`syn.queue_on_teleport` URL replaced** — the Redz auto-hop path now queues this
+  repo's `loader.lua` instead of the original third-party URL.
+- **Legacy globals fixed** — `Spawn(...)` / `Wait(...)` at ~line 6475 changed to
+  `task.spawn` / `task.wait` (those are not standard executor globals).
+- **Old VoidWind leak build removed** — the previous repo contents
+  (`VapeVoidware/WindUI/...`, the repaired shell) were deleted; nothing loads or
+  contacts the old vendor hosts. `loader.lua` is unchanged and loads the new
+  orchestrator.
+
+### Executor hooks and local I/O (for transparency)
+
+This is a game-modification script; it uses normal executor capabilities:
+
+- One `__namecall` hook on the game metatable (`getrawmetatable`, `setreadonly`,
+  `newcclosure`, `getnamecallmethod`): for `RemoteEvent:FireServer` calls only, it
+  substitutes the cached `MousePos` as the second argument when aim/mastery/skill
+  toggles are active (`FarmMastery_G`, `AimMethod`, `Prehis_Skills`, etc.). All other
+  namecalls pass through untouched.
+- `fireclickdetector` (quest/NPC dialogs), `firetouchinterest` (quest torch/pedestals),
+  `firesignal` / `getconnections` (UI button interactions for quest/race flows),
+  `sethiddenproperty(..., "SimulationRadius", math.huge)` (player network ownership
+  reach), `cloneref`.
+- Game modules loaded via `require` (e.g. `Util.CameraShaker`, `Net`,
+  `MagnetEvent26`). No third-party code is required.
+- **Clipboard:** `setclipboard` only in button callbacks — Discord invite copy and
+  Copy Job ID.
+- **Filesystem:** NightZ creates `VOIDWARE/` and reads/writes `VOIDWARE/Device.json`
+  plus NightZ config JSON under `VOIDWARE/`; the macro recorder uses `Vanta/configs/macro.json`
+  (or `Vanta_macro.json` fallback). In the default harness run the only file written
+  was `VOIDWARE/Device.json`.
+- **RemoteEvent/RemoteFunction traffic** goes to the game's own remotes through
+  `ReplicatedStorage.Remotes` / `Modules.Net` (combat, quests, shops, teleports,
+  fast attack). No HTTP is tunneled through remotes.
+
+Original leak files (`AeSCX_Blox.lua.txt`, leak folder files,
+`bloxfruits_deobfuscated.lua_1.txt`) were not modified by this rebuild.
+
+## Verification
+
+Offline harness: `luau.exe` 0.750 running the real `aero` orchestrator bytes against a
+mock Roblox API with a virtual clock, real wiring/core/NightZ/shim bytes embedded and
+served from their VOIDWARE URLs.
+
+- `luau_syntax` compiles all files cleanly:
+
+  | File | Source bytes | Bytecode | SHA-256 |
+  | --- | ---: | ---: | --- |
+  | `loader.lua` | 186 | 212 | `8817f4ce5e18e4b02fea0ffda95fc17d13e4c87448105b54ec47db2222d38d50` |
+  | `aero_1798825620195.lua` | 1,164 | 1,033 | `ee7882f51d59b005097a18eee5ef8ff41d674391b7f32de44c45ac81855b8902` |
+  | `nightz_uilibrary.lua` | 98,091 | 88,521 | `1828d26dd32554e2275f19e202dc439a7d0e6555036e0ad527d15767c92618ab` |
+  | `vanta_wiring.lua` | 170,339 | 129,157 | `cf96ff257aba6696911b9d1d24aaf3ee4dd7c03bda9d09278eae9b46c67809fc` |
+  | `core_clean.lua` | 703,801 | 491,516 | `392df0b63981d934c21bddc51e42ede41aed50c4a02e9e1e644e4c0abb6ebf5d` |
+  | `ui.luau` | 24,689 | 17,133 | `6efcff0ffebce4ab89eecfcf0f61f59a2783b70e62e14ac486dfbff73a38c4f9` |
+
+- Harness run: `BOOT_DONE=true`, `UI_PRESENT=true`, `NIGHTZ_WINDOW=true`,
+  `THREAD_ERRORS=0`, `WARNINGS=0`, `SIGNAL_ERRORS=0`.
+- HTTP audit: 4 GETs, all to `raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/`
+  (`HTTP_BAD_HOSTS=0`); `OUTBOUND_REQUEST_COUNT=0`; `FILES_WRITTEN=VOIDWARE/Device.json`.
+- Init callbacks: `Seriality=true`, `FastAttackRate=400`, `ChooseWP=Melee`,
+  `BringMobs=false`, `BringMobsRadius=3000`, `TweenSpeedNear=180`,
+  `SelectMob=Pirate Millionaire`, `SelectedMasterySkills=Z,X,C,V,F`, `UIScale=1`.
+- Fast-attack checks all passed (see measurements above); `VantaHitStats` has all 17
+  expected fields; token/bucket-name/head/hit-list validation reported 0 bad across
+  every measured window.
+
+### Not verified
+
+- No live Roblox session was run (deliberately; previews/injections were not done).
+- Server-side tolerance for the cached seed token and burst rates (400–2000 hits/s)
+  cannot be observed offline; the 0.75 s refresh, failure fallback and slider range are
+  implemented so the rate can be tuned live if the server throttles or rejects hits.
+- Game updates can change remote names, the sealed `Id` attribute, or fruit mesh IDs.
+- Behavior in executors without `gethui`, `writefile`, `setclipboard`, `syn`, etc. is
+  guarded with `pcall`/feature checks where the original code used them, but only
+  offline Luau was tested.
+- The optional Server Reporter opt-in path (`ShareServerEvents = true`) was not
+  exercised against the live API (auth headers/secret depend on the upstream service).
 
 ## Files
 
-| Path | Size | Notes |
-| --- | ---: | --- |
-| `aero_1798825620195.lua` | 106,178 B | Repaired main script |
-| `loader.lua` | 186 B | One-line loader for the main script |
-| `VapeVoidware/WindUI/main/voidwind/VoidWind.lua` | 217,859 B | Plain UI library (vendor hosts + Discord call removed) |
-| `VapeVoidware/WindUI/main/voidwind/Icons.lua` | 86,987 B | Lucide icon table (`return { name = "rbxassetid://..." }`) |
-
-## Verification performed
-
-- `luau_syntax` bytecode compile of main: OK (106,178 chars -> 93,347 B bytecode).
-- `luau_syntax` bytecode compile of `VoidWind.lua`: OK (217,859 chars -> 235,283 B bytecode).
-- Offline Luau 0.750 run of VoidWind + main against a mock Roblox API:
-  `MAIN_OK=true`, `Window=true`, 12 tabs, 202 controls, 0 thread errors,
-  0 warnings in full-world mock (1 graceful `Net setup skipped` warning with all
-  optional game services removed), only 2 HTTP requests — both to this repo's
-  `raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/...` URLs.
-- Original leak files in `C:\Users\Cagdas\Downloads\BLOX FRUITS BIG SCRIPT LEAK` left untouched.
+| File | Role |
+| --- | --- |
+| `loader.lua` | 186 B entry loader; loads `aero_1798825620195.lua` |
+| `aero_1798825620195.lua` | Boot orchestrator: nonce, NightZ load, `__VOIDWARE`, wiring load |
+| `nightz_uilibrary.lua` | NightZ UI library (VOIDWARE branding, folder `VOIDWARE`) |
+| `ui.luau` | Vanta → NightZ UI shim (returns library table with `MakeWindow`) |
+| `vanta_wiring.lua` | Vanta wiring / control tree (5,945 lines) |
+| `core_clean.lua` | Vanta backend + VOIDWARE fast attack and safety patches |
+| `README.md` | This file |
