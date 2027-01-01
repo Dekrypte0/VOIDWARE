@@ -3,7 +3,7 @@
 -- [aero] left out: 14 objects and connections that were made and removed at once, without effect
 local RunService = game:GetService("RunService")
 task.spawn(function()
-    loadstring(game:HttpGet("https://files.vapevoidware.xyz/VapeVoidware/VWExtra/main/VWUpdateLog.lua", true))()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/VapeVoidware/VWExtra/main/VWUpdateLog.lua", true))()
 end)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,8 +14,8 @@ local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local localPlayer = Players.LocalPlayer
 getgenv().VW_BF_Loaded = true
-local library = loadstring(game:HttpGet("https://files.vapevoidware.xyz/VapeVoidware/VWRewrite/main/libraries/reporter.lua", true))()
-local library2 = loadstring(game:HttpGet("https://files.vapevoidware.xyz/VapeVoidware/VWRewrite/main/libraries/account.lua", true))()
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/VapeVoidware/VWRewrite/main/libraries/reporter.lua", true))()
+local library2 = loadstring(game:HttpGet("https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/VapeVoidware/VWRewrite/main/libraries/account.lua", true))()
 getgenv().VW_BF_Perf = {
     feat = {},
     fps = 60,
@@ -32,7 +32,7 @@ getgenv().VW_BF_Perf = {
 RunService.Heartbeat:Connect(function(deltaTime) end)
 makefolder("voidware_bloxfruits")
 makefolder("voidware_bloxfruits/configs")
-local library3 = loadstring(game:HttpGet("https://files.vapevoidware.xyz/VapeVoidware/VWExtra/main/Helper.lua", true))()
+local library3 = loadstring(game:HttpGet("https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/VapeVoidware/VWExtra/main/Helper.lua", true))()
 local commF = ReplicatedStorage:WaitForChild("Remotes", 15):WaitForChild("CommF_", 15)
 task.spawn(function()
     require(ReplicatedStorage:FindFirstChild("Quests"))
