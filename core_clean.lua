@@ -143,13 +143,26 @@ plr.CharacterAdded:Connect(function(character3)
     end
 end)
 
-local loading, v5
-
-repeat
-    loading = plr.PlayerGui:WaitForChild("Main"):WaitForChild("Loading")
-    v5 = loading and game:IsLoaded()
-    task.wait()
-until (v5) or not __vantaAlive()
+-- Vanta 1.4.5 replaces DataModel methods: game:IsLoaded() can return nil, and
+-- current Blox Fruits exposes PlayerGui.LoadingGui instead of PlayerGui.Main.
+-- Loading (the old WaitForChild("Main") blocked the whole boot forever, so the
+-- wiring never reached UI creation). Wait for game load with a bounded timeout;
+-- nil from IsLoaded() counts as loaded because script execution already means
+-- the client is in-game.
+do
+    local __loadElapsed = 0
+    while __vantaAlive() do
+        local __loaded = game:IsLoaded()
+        if __loaded == true or __loaded == nil then
+            break
+        end
+        task.wait(0.1)
+        __loadElapsed = __loadElapsed + 0.1
+        if __loadElapsed >= 15 then
+            break
+        end
+    end
+end
 if not __vantaAlive() then return end
 
 local flag = game.PlaceId == 2753915549 or game.PlaceId == 85211729168715

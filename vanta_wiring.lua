@@ -1458,7 +1458,7 @@ do
 
                 repeat
                     wait()
-                until (game:IsLoaded()) or not __vantaAlive()
+                until (game:IsLoaded() ~= false) or not __vantaAlive()
                 if not __vantaAlive() then return end
 
                 __vantaSvc("Players").LocalPlayer.Idled:Connect(function()
