@@ -993,12 +993,16 @@ Useskills = function(arg, arg2)
     end
 end
 
-local v6 = getrawmetatable(game)
-local namecall = v6.__namecall
-local __namecallInstalled = true
-setreadonly(v6, false)
-
-v6.__namecall = newcclosure(function(...)
+-- Vanta 1.4.5 returns the string "The metatable is locked" from
+-- getrawmetatable(game), so writing v6.__namecall and setreadonly(v6, ...)
+-- fails before the UI ever builds. Prefer a writable metatable when the
+-- executor exposes one (offline harness / classic executors); otherwise
+-- install the identical hook through hookmetamethod(game, "__namecall", ...).
+local namecall
+local __namecallInstalled = false
+local __namecallRawMt
+local __namecallHookFn
+local function __voidwareNamecall(...)
     if not __vantaAlive() then
         return namecall(...)
     end
@@ -1009,7 +1013,32 @@ v6.__namecall = newcclosure(function(...)
     end
     tbl4[2] = MousePos
     return namecall(unpack(tbl4))
-end)
+end
+do
+    local okRaw, rawMt = pcall(getrawmetatable, game)
+    if okRaw and type(rawMt) == "table" then
+        __namecallRawMt = rawMt
+        namecall = rawMt.__namecall
+        pcall(setreadonly, rawMt, false)
+        rawMt.__namecall = newcclosure(__voidwareNamecall)
+        __namecallInstalled = true
+    else
+        local hm = (type(getgenv) == "function" and (getgenv().hookmetamethod or hookmetamethod)) or hookmetamethod
+        if type(hm) == "function" then
+            local okProbe, orig = pcall(function()
+                local o = hm(game, "__namecall", function(...) return ... end)
+                hm(game, "__namecall", o)
+                return o
+            end)
+            if okProbe and type(orig) == "function" then
+                __namecallHookFn = hm
+                namecall = orig
+                hm(game, "__namecall", newcclosure(__voidwareNamecall))
+                __namecallInstalled = true
+            end
+        end
+    end
+end
 
 -- Unload restores the original __namecall so no hook is left behind.
 if type(__voidwareBoot) == "table" then
@@ -1019,11 +1048,17 @@ if type(__voidwareBoot) == "table" then
             return
         end
         __namecallInstalled = false
-        pcall(function()
-            setreadonly(v6, false)
-            v6.__namecall = namecall
-            setreadonly(v6, true)
-        end)
+        if __namecallRawMt ~= nil then
+            pcall(function()
+                setreadonly(__namecallRawMt, false)
+                __namecallRawMt.__namecall = namecall
+                setreadonly(__namecallRawMt, true)
+            end)
+        elseif __namecallHookFn ~= nil then
+            pcall(function()
+                __namecallHookFn(game, "__namecall", namecall)
+            end)
+        end
     end)
 end
 

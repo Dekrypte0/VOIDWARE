@@ -19,13 +19,14 @@ local __vantaAlive = (function(__boot, __genv)
 end)((type(getgenv) == "function" and getgenv().__VOIDWARE) or nil, (type(getgenv) == "function" and getgenv()) or nil)
 
 do
-    -- Vanta's game:HttpGet caches by exact URL, so a reload would reuse the
-    -- previous boot's bytes. Fetch the hosted files with a per-boot nonce.
+    -- Fetch fresh bytes: request() bypasses Vanta's URL-keyed HttpGet cache
+    -- (aero installs getgenv().__vantaFetch; HttpGet is the fallback).
     local __vanta_nonce = tostring((getgenv and getgenv().VANTA_BOOT_NONCE) or os.clock()) .. "_" .. tostring(math.random(100000, 999999))
     local __vanta_host = (getgenv and getgenv().VANTA_HOST) or "https://raw.githubusercontent.com/Dekrypte0/VOIDWARE/main/"
-    loadstring(game:HttpGet(__vanta_host .. "core_clean.lua?v=" .. __vanta_nonce))()
+    local __vanta_fetch = (getgenv and getgenv().__vantaFetch) or function(u) return game:HttpGet(u) end
+    loadstring(__vanta_fetch(__vanta_host .. "core_clean.lua?v=" .. __vanta_nonce))()
 
-    v = loadstring(game:HttpGet(__vanta_host .. "ui.luau?v=" .. __vanta_nonce))():MakeWindow({
+    v = loadstring(__vanta_fetch(__vanta_host .. "ui.luau?v=" .. __vanta_nonce))():MakeWindow({
         Title = "VOIDWARE",
         SubTitle = " ", 
         SaveFolder = "voidware.json",
