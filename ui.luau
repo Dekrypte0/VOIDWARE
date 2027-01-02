@@ -847,17 +847,60 @@ local function __buildUi()
             local title = tostring(name or "Paragraph")
             local body = tostring(desc or "")
             local raw = target:AddStat(nextId("stat", title), title, body)
-            local titleLabel, valueLabel
+            local titleLabel, valueLabel, monBtn
             for _, child in ipairs(raw.Row:GetChildren()) do
                 if child:IsA("TextLabel") then
                     if not titleLabel then
                         titleLabel = child
                     elseif not valueLabel then
                         valueLabel = child
-                        break
+                    end
+                elseif child:IsA("ImageButton") then
+                    monBtn = child
+                end
+            end
+
+            -- VoidWind stat rows are a 50/50 label/value line, which is right
+            -- for short status values. Long paragraph text (Game Time, FPS,
+            -- macro status) would spill left over the title, so those switch
+            -- to a two-line layout inside the same row.
+            local stacked = false
+            local function applyLayout(wantStacked)
+                if stacked == wantStacked or not (titleLabel and valueLabel) then
+                    return
+                end
+                stacked = wantStacked
+                if stacked then
+                    titleLabel.Position = UDim2.fromOffset(12, 1)
+                    titleLabel.Size = UDim2.new(1, -56, 0, 14)
+                    titleLabel.TextSize = 12
+                    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+                    valueLabel.AnchorPoint = Vector2.new(0, 0)
+                    valueLabel.Position = UDim2.fromOffset(12, 16)
+                    valueLabel.Size = UDim2.new(1, -56, 0, 17)
+                    valueLabel.TextSize = 13
+                    valueLabel.TextXAlignment = Enum.TextXAlignment.Left
+                    if monBtn then
+                        monBtn.AnchorPoint = Vector2.new(1, 0.5)
+                        monBtn.Position = UDim2.new(1, -12, 0.5, 0)
+                    end
+                else
+                    titleLabel.Position = UDim2.fromOffset(12, 0)
+                    titleLabel.Size = UDim2.new(0.5, -40, 1, 0)
+                    titleLabel.TextSize = 13
+                    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+                    valueLabel.AnchorPoint = Vector2.new(1, 0)
+                    valueLabel.Position = UDim2.new(1, -12, 0, 0)
+                    valueLabel.Size = UDim2.new(0.5, -12, 1, 0)
+                    valueLabel.TextSize = 14
+                    valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+                    if monBtn then
+                        monBtn.AnchorPoint = Vector2.new(1, 0.5)
+                        monBtn.Position = UDim2.new(0.5, -4, 0.5, 0)
                     end
                 end
             end
+
             local handle = {
                 _raw = raw,
                 Row = raw.Row,
@@ -875,6 +918,7 @@ local function __buildUi()
 
             function handle:SetDesc(text)
                 self.Desc = tostring(text or "")
+                applyLayout(#self.Desc > 22)
                 raw:SetValue(self.Desc)
             end
 
@@ -893,6 +937,7 @@ local function __buildUi()
                 handle.Row:Destroy()
             end
 
+            applyLayout(#body > 22)
             raw:SetValue(body)
             register("paragraph", handle)
             return handle
